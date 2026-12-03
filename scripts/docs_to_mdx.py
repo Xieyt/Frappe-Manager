@@ -73,6 +73,7 @@ STATS = {
     "card_grids": 0,
     "cards": 0,
     "steps_groups": 0,
+    "property_meta": 0,
     "anchors": 0,
     "icons_dropped": 0,
     "plain_grid_divs_dropped": 0,
@@ -81,10 +82,10 @@ STATS = {
     "angle_escapes": 0,
 }
 STEPS_PAGES: list[str] = []
+PROPERTY_META_PAGES: dict[str, int] = {}
 NON_MD_LINKS: list[str] = []
 ASSET_PATHS: set[str] = set()
 HEADING_IDS: set[str] = set()  # reset per page in convert_page()
-
 
 # --------------------------------------------------------------------------
 # nav
@@ -358,6 +359,21 @@ TAB_RE = re.compile(r'^=== "(.+)"\s*$')
 ORDERED_RE = re.compile(r"^(\d+)\.\s+(.*)$")
 LIST_MARKER_RE = re.compile(r"^(?:[-*+]|\d+\.)\s+")
 
+# The repeated "config-key entry" shape on reference pages (heading, then a
+# contiguous run of **Label:** value lines, then prose): collapsed into one
+# <PropertyMeta> component instead of stacked bold lines. Only labels this
+# corpus is actually known to use are mapped; anything else immediately
+# after a heading in that position is a label this script was never taught,
+# and fails loudly naming the file rather than silently leaving stray bold
+# text or guessing a prop.
+PROPERTY_LABEL_RE = re.compile(r"^\*\*([A-Za-z][A-Za-z ]*):\*\*\s*(.*)$")
+PROPERTY_LABEL_MAP = {
+    "Default": "defaultValue",
+    "Defaults": "defaultValue",
+    "Type": "type",
+    "File key": "fileKey",
+}
+
 
 def is_block_start(line: str) -> bool:
     s = line.strip()
@@ -566,6 +582,36 @@ def parse_blocks(lines: list[str], path: Path, allow_steps: bool = True) -> list
             blocks.append({"type": "table", "lines": tbl})
             continue
 
+        if (
+            blocks
+            and blocks[-1]["type"] == "heading"
+            and (m := PROPERTY_LABEL_RE.match(stripped))
+            and m.group(1) in PROPERTY_LABEL_MAP
+        ):
+            props: dict[str, str] = {}
+            while i < n:
+                m2 = PROPERTY_LABEL_RE.match(lines[i].rstrip())
+                if not m2:
+                    break
+                label, value = m2.group(1), m2.group(2).strip()
+                if label not in PROPERTY_LABEL_MAP:
+                    fail(
+                        path,
+                        f"unrecognized property-meta label {label!r} right after heading "
+                        f"{blocks[-1]['raw']!r} -- teach docs_to_mdx.py PROPERTY_LABEL_MAP "
+                        "or confirm it belongs in prose instead",
+                    )
+                prop = PROPERTY_LABEL_MAP[label]
+                if prop in props:
+                    fail(path, f"duplicate {label!r} label in one property-meta block (heading: {blocks[-1]['raw']!r})")
+                props[prop] = value
+                i += 1
+            STATS["property_meta"] += 1
+            rel = str(path.relative_to(DOCS_DIR))
+            PROPERTY_META_PAGES[rel] = PROPERTY_META_PAGES.get(rel, 0) + 1
+            blocks.append({"type": "property_meta", "props": props})
+            continue
+
         para = [line]
         i += 1
         while i < n and lines[i].strip() != "" and not is_block_start(lines[i]):
@@ -747,6 +793,12 @@ def render_blocks(blocks: list[dict], path: Path) -> list[str]:
                 if idx > 1:
                     out.append("")
                 out.extend(render_ordered_item(idx, item, path))
+        elif t == "property_meta":
+            prop_order = ("defaultValue", "type", "fileKey", "env")
+            attrs = " ".join(
+                f"{prop}={jsx_attr(b['props'][prop])}" for prop in prop_order if prop in b["props"]
+            )
+            out.append(f"<PropertyMeta {attrs} />")
         else:
             fail(path, f"unhandled block type {t!r}")
     return out
@@ -765,14 +817,60 @@ def render_ordered_item(number: int, item_lines: list[str], path: Path) -> list[
     return out
 
 
+DESCRIPTION_EMOJI_RE = re.compile(r"^[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F]")
+
+
+def _description_candidates(raw_text: str) -> list[str]:
+    """Every `.`/`!`/`?`-terminated sentence in the paragraph, in order; if
+    none exists (a line that only ends in ':', introducing a table or list)
+    the whole text is still offered as one candidate so it can be rejected
+    by `_is_good_description` instead of being returned unfiltered."""
+    sentences = [m.group(1) for m in re.finditer(r"(.{1,400}?[.!?])(?:\s|$)", raw_text)]
+    return sentences or [raw_text]
+
+
+def _is_good_description(raw_candidate: str) -> bool:
+    """A description surfaces in prev/next cards, OG tags, search results and
+    llms.txt, so a bad pick travels everywhere.
+
+    Rejected: an icon-led line (a callout fragment, not a summary) and anything
+    under three words. Bold at the start is NOT rejected: our pages open with
+    `**fmx bake** builds an image pair...`, which is the ideal description,
+    while a real bold LABEL ends in a colon and is caught by the trim below.
+    """
+    s = plaintext(_trim_at_colon(raw_candidate)).strip()
+    if not s or DESCRIPTION_EMOJI_RE.match(s):
+        return False
+    return len(s.split()) >= 3
+
+
+def _trim_at_colon(raw_candidate: str) -> str:
+    """A sentence introducing a list ends in a colon, and the clause before it
+    is usually the summary we want: "stores settings in TOML files at two
+    scopes:" describes the page, where the next sentence down the page does not.
+    Trim it when what remains still says something; otherwise leave it to fail.
+    """
+    s = raw_candidate.strip()
+    if not s.endswith(":"):
+        return s
+    trimmed = s[:-1].strip()
+    return trimmed if len(plaintext(trimmed).split()) >= 5 else s
+
+
 def extract_description(blocks: list[dict], path: Path) -> str:
     for b in blocks:
-        if b["type"] == "paragraph":
-            text = " ".join(ln.strip() for ln in b["lines"])
-            text = plaintext(text)
-            m = re.search(r"^(.{1,400}?[.!?])(\s|$)", text)
-            return (m.group(1) if m else text).strip()
-    fail(path, "no plain paragraph found to use as the frontmatter description")
+        if b["type"] != "paragraph":
+            continue
+        raw_text = " ".join(ln.strip() for ln in b["lines"])
+        for candidate in _description_candidates(raw_text):
+            if _is_good_description(candidate):
+                return plaintext(_trim_at_colon(candidate)).strip()
+    fail(
+        path,
+        "no paragraph produced a usable frontmatter description -- every "
+        "candidate sentence was colon-terminated, led with an emoji/bold "
+        "label, or too short",
+    )
 
 
 def page_slug(path: Path) -> str:
@@ -820,11 +918,20 @@ def convert_page(path: Path, title: str, lines: list[str]) -> str:
 # meta.json / page tree
 
 
-def nav_entry_pages_item(entry: NavPage, real_title: str) -> str:
-    slug = Path(entry.path).stem
-    if plaintext(entry.title) == real_title:
-        return slug
-    return f"[{entry.title}](./{slug})"
+def nav_entry_pages_item(entry: NavPage) -> str:
+    """Fumadocs' meta.json has no syntax for "same page, different sidebar
+    label": `[Text](url)` is its Link type, a navigation entry that is NOT
+    bound to the target's own page data. Four nav entries used to carry a
+    shorter title than their page's real H1 and got routed through that
+    syntax -- which left their breadcrumb a plain label and broke prev/next
+    for them and their neighbours, because Link nodes don't resolve like a
+    real page in the tree. `page.data.title` (the H1) is read everywhere
+    on the site (sidebar, breadcrumb, OG, prev/next), so the bare slug,
+    deferring to that title, is the only form that stays consistent;
+    `entry.title` is parsed from zensical.toml's own nav labels but has no
+    remaining reader here.
+    """
+    return Path(entry.path).stem
 
 
 def write_output(entries: list[NavPage | NavSection]) -> None:
@@ -835,16 +942,19 @@ def write_output(entries: list[NavPage | NavSection]) -> None:
     root_pages: list[str] = []
     for e in entries:
         if isinstance(e, NavPage):
-            real_title = write_mdx(e.path)
-            root_pages.append(nav_entry_pages_item(e, real_title))
+            write_mdx(e.path)
+            root_pages.append(nav_entry_pages_item(e))
         else:
             write_mdx(e.index_path)
             section_pages = []
             for p in e.pages:
-                real_title = write_mdx(p.path)
-                section_pages.append(nav_entry_pages_item(p, real_title))
+                write_mdx(p.path)
+                section_pages.append(nav_entry_pages_item(p))
             (OUT_DIR / e.folder).mkdir(parents=True, exist_ok=True)
             write_json(OUT_DIR / e.folder / "meta.json", {"title": e.title, "pages": section_pages})
+            # The folder must also be listed in the ROOT meta, or Fumadocs renders a sidebar
+            # of loose root pages with every section missing, and prev/next empties out for
+            # every page inside one.
             root_pages.append(e.folder)
 
     write_json(OUT_DIR / "meta.json", {"pages": root_pages})
@@ -921,7 +1031,7 @@ def main() -> int:
     print(
         f"callouts={STATS['callouts']} tab_groups={STATS['tab_groups']} "
         f"card_grids={STATS['card_grids']} cards={STATS['cards']} "
-        f"steps_groups={STATS['steps_groups']} anchors={STATS['anchors']}"
+        f"steps_groups={STATS['steps_groups']} property_meta={STATS['property_meta']} anchors={STATS['anchors']}"
     )
     print(
         f"dropped: icons={STATS['icons_dropped']} plain-grid-divs={STATS['plain_grid_divs_dropped']} "
@@ -932,6 +1042,10 @@ def main() -> int:
         print("Steps emitted on:")
         for s in STEPS_PAGES:
             print(f"  {s}")
+    if PROPERTY_META_PAGES:
+        print("PropertyMeta entries converted:")
+        for rel, count in sorted(PROPERTY_META_PAGES.items()):
+            print(f"  {rel}: {count}")
     if NON_MD_LINKS:
         print(f"non-.md links (asset copied to {PUBLIC_DIR}, href resolved):")
         for s in NON_MD_LINKS:

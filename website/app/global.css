@@ -109,3 +109,191 @@ figure.shiki {
 .prose h2 {
   letter-spacing: -0.015em;
 }
+
+/* The prev/next pair at the foot of a page repeats the whole target page's
+   description, which on our pages is a full sentence of prose: two paragraphs
+   of it under every page, saying what the link title already says. */
+#nd-page a:has(> div.inline-flex) > p,
+#nd-page a:has(> div.inline-flex) > div.prose-no-margin {
+  display: none;
+}
+
+/* ---- reference pages: one config/property key per entry ----
+ * A key's heading, metadata strip and `---` divider repeat dozens of times
+ * on pages like reference/configuration.md. Styled as a scannable list of
+ * entries instead of a stack of full-size section headings.
+ */
+
+/* The heading is "demoted" only when it is immediately followed by a
+ * PropertyMeta strip, so real section headings (Quick reference, CI
+ * detection, the `[workers]`/`[jobs]` table sections, …) are untouched. */
+.prose h3:has(+ .fd-property-meta) {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin-top: 2.25rem;
+  margin-bottom: 0.5rem;
+  line-height: 1.3;
+}
+
+.fd-property-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1.25rem;
+}
+
+.fd-property-meta-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.15rem 0.55rem 0.2rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 6px;
+  background-color: var(--rt-code-bg);
+}
+
+.fd-property-meta-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-fd-muted-foreground);
+}
+
+.fd-property-meta-value {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 0.8125rem;
+}
+
+.fd-property-meta-value code {
+  color: var(--color-fd-foreground);
+  font-weight: 500;
+}
+
+.fd-property-meta-value span {
+  color: var(--color-fd-muted-foreground);
+}
+
+/* The `---` between entries reads as a short structural tick, not a line
+ * spanning the whole column; the surrounding margin carries the separation. */
+.prose hr {
+  width: 2.5rem;
+  border: none;
+  border-top: 2px solid var(--color-fd-border);
+  margin: 2rem 0 2.5rem;
+}
+
+/* ---- command pages: Usage/Arguments/Options ----
+ * Typer's generated bullets cram the flag, its value placeholder, a
+ * sentence of prose and a trailing [default: ...] onto one line. The flag
+ * gets a scannable head row; placeholder and default are separate small
+ * elements instead of buried at the end of the sentence.
+ */
+.fd-option-list {
+  display: flex;
+  flex-direction: column;
+  margin: 1rem 0 1.5rem;
+  border-top: 1px solid var(--color-fd-border);
+}
+
+.fd-option {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--color-fd-border);
+}
+
+.fd-option-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.fd-option-flag {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-fd-foreground);
+}
+
+.fd-option-placeholder {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 0.75rem;
+  color: var(--color-fd-muted-foreground);
+}
+
+/* The default is what a reader scans for; give it the same bordered-pill
+ * treatment as a PropertyMeta item, pinned to the end of the head row. */
+.fd-option-default {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  margin-left: auto;
+  padding: 0.1rem 0.5rem 0.15rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 6px;
+  background-color: var(--rt-code-bg);
+}
+
+.fd-option-default-label {
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-fd-muted-foreground);
+}
+
+.fd-option-default code {
+  font-size: 0.75rem;
+}
+
+/* A required argument gets a quiet word, not a colour or a badge. */
+.fd-option-required {
+  font-size: 0.6875rem;
+  font-style: italic;
+  color: var(--color-fd-muted-foreground);
+}
+
+.fd-option-desc {
+  margin-top: 0.3rem;
+  font-size: 0.875rem;
+  color: var(--color-fd-muted-foreground);
+}
+
+.fd-option-desc p {
+  margin: 0;
+}
+
+/* ---- reference entry footer: Set via / Change via / See also ----
+ * The sibling of PropertyMeta, closing an entry instead of opening it, so
+ * it stays visually subordinate: smaller type, no border or background.
+ */
+.fd-property-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 1rem 0 0;
+  font-size: 0.8125rem;
+}
+
+.fd-property-footer-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.fd-property-footer-label {
+  flex: none;
+  color: var(--color-fd-muted-foreground);
+}
+
+.fd-property-footer-value {
+  color: var(--color-fd-muted-foreground);
+}
+
+.fd-property-footer-value p {
+  margin: 0;
+  display: inline;
+}
+
+.fd-property-footer-value code {
+  color: var(--color-fd-foreground);
+}

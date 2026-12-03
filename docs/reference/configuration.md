@@ -90,12 +90,6 @@ version = "1.0.0"
 
 Settings in `~/frappe/fm_config.toml` apply to all benches and fmx operations.
 
-### `version` (retired) {#version}
-
-Older releases kept a top-level `version` key recording the fmx version that last wrote the file. It carried no meaning of its own and is retired: fmx removes it on the next write, and the migration state below is the only version key. A leftover `version` line in an old file is harmless.
-
----
-
 ### `ngrok_auth_token` {#ngrok-auth-token}
 
 **Default:** `null`  
@@ -307,6 +301,8 @@ rotate_logs_over     = "10M"  # only log files larger than this get rotated
 **File key:** `[schema]` → `version`
 
 fmx version the global services & configuration were last migrated to, stamped by `fmx services migrate` (the same key name the per-bench ledger uses in `bench_config.toml`). Do not edit. fmx reads `[schema].version`; it still accepts the older `[migration_state]` table and the `migrated_to` / `system_migrated_to` key spellings on read, rewriting them to the new names on the next migration.
+
+This is the only version key. Older releases also wrote a top-level `version` recording the fmx that last touched the file; it carried no meaning, fmx deletes it on the next write, and a leftover `version` line in an old file is harmless.
 
 ```toml
 [schema]
@@ -1007,11 +1003,7 @@ Every key that drives the bake/switch pipeline (`fmx bake`, `fmx switch`, `fmx p
 
     This is deliberate, and it is a safety property rather than laxity. Rejecting an unrecognised key would mean a bench fmx refuses to load, and `fmx list`, `fmx bake` and `fmx switch` skip the migration gate: one file carrying a key from a newer fmx, or a table a migration has not reached yet, would take `fmx list` down for every bench on the host.
 
-    `[ssl]` carries one deliberately narrow exception. Keys fmx itself used to write into a `[[ssl.certificates]]` entry (`api_token`, `api_key`, `email`, `preferred_challenge`, `status`, `cert_path`, `key_path`, `issued_date`, `last_renewal_attempt`, `toml_exclude`) are dropped on read instead of rejected, and the 1.0.0 migration removes them from the file.
-
-    They are ignored, never interpreted, so a retired key cannot change what fmx does.
-
-    Rejecting them would mean a bench fmx cannot load until it is migrated, and `fmx list`, `fmx bake` and `fmx switch` skip the migration gate: one un-migrated file would take `fmx list` down for every bench on the host.
+    `[ssl]` carries one deliberately narrow exception. Keys fmx itself used to write into a `[[ssl.certificates]]` entry (`api_token`, `api_key`, `email`, `preferred_challenge`, `status`, `cert_path`, `key_path`, `issued_date`, `last_renewal_attempt`, `toml_exclude`) are dropped on read rather than rejected, and the 1.0.0 migration removes them from the file.
 
 ---
 
