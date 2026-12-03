@@ -1,0 +1,5 @@
+:HL["/Frappe-Manager/v1.0.0/_next/static/chunks/3awkxfkm7aoce.css","style"]
+:HL["/Frappe-Manager/v1.0.0/_next/static/media/07c7676b89ed2778-s.p.2bn3s6zvc0dyp.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":{"n":"slug","t":"oc","k":"guides/domains","s":["api","demo-shapes","deploy","llms-full.txt","llms.mdx","llms.txt","og"]},"h":64,"c":"$Q2"}]]
+0:{"b":"NfOojbb-Iv10gPqztfHLE","t":{"t":{"s":"","h":16,"c":"$Q1"}}}

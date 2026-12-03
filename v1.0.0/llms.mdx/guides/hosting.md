@@ -1,0 +1,149 @@
+# Hosting on a server (/guides/hosting)
+
+The end-to-end runbook: from a fresh Ubuntu server to production benches served over HTTPS, one domain per client. Every step links to the guide that covers it in depth.
+
+This runbook uses `mount` benches in the `prod` environment: editable code under Gunicorn, the simple VPS setup. If you want immutable releases with rolling swaps and one-command rollbacks instead, see [Deployment](/deploy).
+
+## 1. Prepare the server [#1-prepare-the-server]
+
+On a fresh Ubuntu server:
+
+- [ ] **Install Docker Engine**: follow [Docker's official instructions](https://docs.docker.com/engine/install/ubuntu/).
+- [ ] **Let your user run Docker without root**: `sudo usermod -aG docker $USER`, then log out and back in. Verify with `docker ps`.
+- [ ] **Never run fmx with sudo**: fmx refuses to run as root and exits without doing anything. Frappe's own bench refuses root too, and fmx's service containers are shared per host rather than per user, so a root run would fight the benches your own user owns. Adding your user to the `docker` group above is what removes the temptation.
+- [ ] **Open ports 80 and 443** in your firewall or cloud security group; the global nginx proxy listens on them, and Let's Encrypt HTTP-01 validation needs port 80.
+- [ ] **Point DNS at the server**: create an `A` (or `AAAA`) record for each client domain, e.g. `clientone.example.com -> your.server.ip`. See [Domains](/guides/domains).
+
+## 2. Install fmx [#2-install-fmx]
+
+```bash
+uv tool install --python 3.14 frappe-manager
+```
+
+See [Installation](/getting-started/installation) for pipx and other options.
+
+## 3. Create the production bench [#3-create-the-production-bench]
+
+Name the bench after the domain it will serve; the bench name is the primary domain:
+
+```bash
+fmx create clientone.example.com -e prod
+```
+
+`prod` gives you Gunicorn, restart-on-crash defaults, and no admin tools (the right defaults for a public server). See [Environments](/concepts/environments) for exactly what changes.
+
+## 4. Add HTTPS [#4-add-https]
+
+```bash
+fmx ssl add clientone.example.com/clientone.example.com --test-ca   # validate first
+fmx ssl add clientone.example.com/clientone.example.com             # then issue
+```
+
+fmx installs no renewal timer, so add the renewal once per server:
+
+```bash
+# crontab: safe to run daily, certificates that are not due are skipped
+0 3 * * * fmx ssl renew all
+```
+
+The [DNS-01 and wildcard certificates](/guides/ssl-dns) guide covers the Cloudflare challenge for when port 80 is blocked or you need a wildcard certificate (`--challenge dns01`).
+
+## 5. Verify [#5-verify]
+
+```bash
+fmx info clientone.example.com
+curl -I https://clientone.example.com
+```
+
+A `200` over HTTPS means DNS, the proxy, the certificate and the bench are all in place. `fmx info` shows the environment, the domains, the credentials and the live state of every service.
+
+## Adding more client benches [#adding-more-client-benches]
+
+One machine runs many benches behind the same nginx proxy; each new client is a repeat of steps 3-5 with its own domain:
+
+```bash
+fmx create clienttwo.example.com -e prod
+fmx ssl add clienttwo.example.com/clienttwo.example.com
+```
+
+- Point the new domain's DNS record at the same server first.
+- Domains must be unique across the machine: fmx refuses to create a bench whose domain another bench already claims.
+- Certificates are per-domain: run `fmx ssl add` for each bench (and each [alias domain](/guides/domains#alias-domains)).
+
+## Staying safe [#staying-safe]
+
+- **Backups**: fmx does not back up site data; `bench backup` does, and the artefacts live inside the bench you are backing up. See [Backup and restore](/guides/backup-restore), then get the files off the server.
+- **Disk**: nothing in fmx cleans up on its own, so a server that runs for months accumulates migration sessions, deploy dumps and service logs. `fmx services info` shows a disk row naming what is reclaimable; `fmx prune BENCH` and `fmx services prune` are the commands that reclaim it, both plan first and ask before deleting anything.
+- **HSTS**: off by default. fmx sends no Strict-Transport-Security header until you set one per bench in `bench_config.toml`: see [SSL certificates](/reference/configuration#ssl-certificates).
+- **Upgrading fmx**: keep the CLI and your benches in sync; see [Upgrading fmx](/getting-started/installation#upgrading-fmx) (`fmx self upgrade` then `fmx migrate all`).
+- **Behind a CDN or load balancer**: trusting the front is one host-level setting, not a per-certificate flag. See [Running fmx behind something else](#running-fmx-behind-something-else) below.
+- **Monitoring**: report the web process to New Relic APM; see [Monitoring with New Relic](/guides/telemetry).
+- **Web concurrency**: Gunicorn worker and thread counts have sensible RAM/CPU-based defaults; see [Web serving and concurrency](/concepts/web-serving).
+- **Background jobs**: queue and worker tuning; see [Background jobs and workers](/concepts/background-jobs).
+
+## When the shared tier stops [#when-the-shared-tier-stops]
+
+Every bench reaches the outside world through the shared `nginx-proxy`, and most keep their data in the shared `mariadb` (or `postgres`): one host, one point of failure for either. Stopping one of them does not stop a bench's containers:
+
+```bash
+fmx services stop mariadb   # bench containers stay up, but unreachable and without a database
+fmx services stop all       # every bench on the host loses its route in and its database at once
+```
+
+Check what is actually running before you debug a bench that answers nothing:
+
+```bash
+fmx services info
+```
+
+The `services` row shows each shared service's live state (running or stopped), and the proxy's address is pinned, so a restart or a brief outage never strands a bench pointed at a stale address.
+
+Bring a stopped service back the same way:
+
+```bash
+fmx services start mariadb
+fmx services start all
+```
+
+## Running fmx behind something else [#running-fmx-behind-something-else]
+
+Three shapes fmx supports on one host:
+
+| | Nothing in front | A local front (nginx, Caddy, another reverse proxy on this machine) | An edge or CDN (Cloudflare, a cloud load balancer) |
+|---|---|---|---|
+| Terminates TLS | fmx | the front | the edge |
+| fmx receives | the real connection | plain HTTP + `X-Forwarded-Proto` | plain HTTP + `X-Forwarded-Proto` |
+| Trust | nothing | `--local` | the edge's published ranges |
+
+Two commands describe a fronted host, and neither is a per-certificate flag. The common case, a front on the same machine:
+
+```bash
+# Move the proxy off 80/443 so the local front can have them, and keep fmx
+# reachable from nowhere but that front
+fmx services ports --http 8080 --https 8443 --bind 127.0.0.1
+
+# Tell fmx which peer is allowed to speak for the client
+fmx services trusted-proxies set --local
+```
+
+`fmx services ports` also works before any stack exists: run it on a fresh host whose 80/443 are already taken, and it records the setting without creating anything. On a live host it recreates the proxy instead, briefly interrupting every bench, and asks first unless you pass `--yes`.
+
+`--local` is the flag for a front on this same machine; `--trust 127.0.0.1` will not work, because fmx's proxy runs in a container and never sees the front's connection as loopback.
+
+For an edge that owns its own IP ranges instead of running on this machine, fmx keeps listening on 80/443 and the trusted set names the edge:
+
+```bash
+fmx services trusted-proxies set --cdn cloudflare
+```
+
+`fmx services trusted-proxies status` prints the trusted set actually in force, so you can check it without re-reading the command that set it. See [fmx services](/commands/services) for `--client-ip-header` and every other flag.
+
+<Callout type="warn" title="Moving off port 80 breaks Let's Encrypt HTTP-01">
+The CA connects to port 80 at the domain's public name to validate it, and nothing on this host can change that. `fmx ssl add --challenge http01` is refused once `fmx services ports` has moved off 80, naming the alternatives: `--challenge dns01`, `--dev`, or `--custom`.
+</Callout>
+
+A fronted bench still needs its own certificate for its self-calls, and trusting the front has a residual gap of its own against a forged header: see [Behind an external TLS terminator](/guides/ssl-topology#behind-proxy) and [HTTPS and the client's address](/concepts/web-serving#https-and-the-clients-address) for both.
+
+## Prefer immutable releases? [#prefer-immutable-releases]
+
+This runbook keeps code editable on the server. For repeatable image-based deploys (bake once, roll out with a rolling swap that minimises downtime, roll back in one command), see [Deployment](/deploy).

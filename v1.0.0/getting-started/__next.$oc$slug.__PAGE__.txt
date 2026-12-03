@@ -1,0 +1,43 @@
+2:"$Sreact.fragment"
+3:"/Frappe-Manager/v1.0.0/_next/static/chunks/0hc91ply35q-m.js"
+4:"/Frappe-Manager/v1.0.0/_next/static/chunks/1x3rps17fczsp.js"
+5:"/Frappe-Manager/v1.0.0/_next/static/chunks/2zfb0e7hculk-.js"
+6:"/Frappe-Manager/v1.0.0/_next/static/chunks/39d0ax7ent3-4.js"
+7:"/Frappe-Manager/v1.0.0/_next/static/chunks/039b2uykstso8.js"
+8:I[39756,["$3","$4","$5","$6","$7"],"default"]
+9:I[37457,["$3","$4","$5","$6","$7"],"default"]
+e:"/Frappe-Manager/v1.0.0/_next/static/chunks/0tbyz_bc_88jm.js"
+f:"/Frappe-Manager/v1.0.0/_next/static/chunks/2bb48c4ejvy1x.js"
+10:I[98330,["$3","$4","$5","$6","$7","$e","$f"],"DocsPage"]
+11:I[98330,["$3","$4","$5","$6","$7","$e","$f"],"DocsTitle"]
+12:"MarkdownCopyButton"
+13:I[98330,["$3","$4","$5","$6","$7","$e","$f"],"$12"]
+14:"ViewOptionsPopover"
+15:I[98330,["$3","$4","$5","$6","$7","$e","$f"],"$14"]
+16:I[98330,["$3","$4","$5","$6","$7","$e","$f"],"DocsBody"]
+17:I[47873,["$3","$4","$5","$6","$7","$e","$f"],"default"]
+18:I[94157,["$3","$4","$5","$6","$7","$e","$f"],"Heading"]
+1e:"ViewportBoundary"
+1f:I[97367,["$3","$4","$5","$6","$7"],"$1e"]
+20:"MetadataBoundary"
+21:I[97367,["$3","$4","$5","$6","$7"],"$20"]
+22:"$Sreact.suspense"
+b:X
+b:C
+c:X
+d:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$2","c",{"children":[["$","$L10",null,{"toc":[{"depth":2,"url":"#what-you-need","title":"What you need"},{"depth":2,"url":"#after-your-first-bench","title":"After your first bench"}],"children":[["$","$L11",null,{"children":"Getting started"}],["$","div",null,{"className":"flex flex-row gap-2 items-center border-b pb-6","children":[["$","$L13",null,{"markdownUrl":"/Frappe-Manager/v1.0.0/llms.mdx/getting-started.md"}],["$","$L15",null,{"markdownUrl":"/Frappe-Manager/v1.0.0/llms.mdx/getting-started.md","githubUrl":"https://github.com/Xieyt/Frappe-Manager/blob/develop/docs/getting-started/index.md"}]]}],["$","$L16",null,{"children":[["$","p",null,{"children":"Two steps from nothing to a running Frappe bench on your machine."}],"\n",["$","div",null,{"children":[["$","$L17",null,{"href":"/getting-started/installation","children":[null,["$","h3",null,{"className":"not-prose mb-1 text-sm font-medium","children":"Installation"}],null,["$","div",null,{"className":"text-sm text-fd-muted-foreground prose-no-margin empty:hidden","children":["$","p",null,{"children":["Prerequisites, then install with ",["$","code",null,{"children":"uv"}],", ",["$","code",null,{"children":"pipx"}],", or ",["$","code",null,{"children":"pip"}],". Also: dev builds, Windows under WSL 2, where fmx keeps its files, and how to upgrade."]}]}]],"data-card":true,"className":"block rounded-xl border bg-fd-card p-4 text-fd-card-foreground transition-colors @max-lg:col-span-full hover:bg-fd-accent/80"}],["$","$L17",null,{"href":"/getting-started/quick-start","children":[null,["$","h3",null,{"className":"not-prose mb-1 text-sm font-medium","children":"Your first bench"}],null,["$","div",null,{"className":"text-sm text-fd-muted-foreground prose-no-margin empty:hidden","children":["$","p",null,{"children":[["$","code",null,{"children":"fmx create mybench"}],", open the site, change the admin password, and the handful of commands you will use every day."]}]}]],"data-card":true,"className":"block rounded-xl border bg-fd-card p-4 text-fd-card-foreground transition-colors @max-lg:col-span-full hover:bg-fd-accent/80"}]],"className":"grid grid-cols-2 gap-3 @container"}],"\n",["$","$L18",null,{"as":"h2","id":"what-you-need","children":"What you need"}],"\n",["$","p",null,{"children":["Docker, Python 3.13 or 3.14, Git, and ports 80 and 443 free. Full checklist and the commands to check each one: ",["$","$L17",null,{"href":"/getting-started/installation#before-you-install","children":"Before you install"}],"."]}],"\n",["$","$L18",null,{"as":"h2","id":"after-your-first-bench","children":"After your first bench"}],"\n",["$","div",null,{"children":[["$","$L17",null,{"href":"/concepts","children":[null,["$","h3",null,{"className":"not-prose mb-1 text-sm font-medium","children":"How fmx works"}],null,["$","div",null,{"className":"text-sm text-fd-muted-foreground prose-no-margin empty:hidden","children":["$","p",null,{"children":"Five minutes on the model: the runtime and environment axes, and what each one decides."}]}]],"data-card":true,"className":"block rounded-xl border bg-fd-card p-4 text-fd-card-foreground transition-colors @max-lg:col-span-full hover:bg-fd-accent/80"}],["$","$L17",null,{"href":"/guides","children":[null,["$","h3",null,{"className":"not-prose mb-1 text-sm font-medium","children":"Guides"}],null,["$","div",null,{"className":"text-sm text-fd-muted-foreground prose-no-margin empty:hidden","children":["$","p",null,{"children":"Install apps, serve a real domain, issue certificates, back up, attach an external database."}]}]],"data-card":true,"className":"block rounded-xl border bg-fd-card p-4 text-fd-card-foreground transition-colors @max-lg:col-span-full hover:bg-fd-accent/80"}],["$","$L17",null,{"href":"/deploy","children":[null,["$","h3",null,{"className":"not-prose mb-1 text-sm font-medium","children":"Deployment"}],null,["$","div",null,{"className":"text-sm text-fd-muted-foreground prose-no-margin empty:hidden","children":"$L19"}]],"data-card":true,"className":"block rounded-xl border bg-fd-card p-4 text-fd-card-foreground transition-colors @max-lg:col-span-full hover:bg-fd-accent/80"}]],"className":"grid grid-cols-2 gap-3 @container"}]]}]]}],["$L1a","$L1b"],"$L1c"]}],"p":"$@1d","v":null,"s":"$c"}}]]
+1:[["children",{"s":{"n":"slug","t":"oc","k":"getting-started","s":["api","demo-shapes","deploy","llms-full.txt","llms.mdx","llms.txt","og"]},"h":64,"d":{"r":["$","$2","c",{"children":[null,["$","$L8",null,{"parallelRouterKey":"children","template":["$","$L9",null,{}]}]]}],"p":"$@a","v":"$b","s":"$c"},"c":"$Qd"}]]
+0:{"t":{"t":{"s":"","h":16,"c":"$Q1"},"h":{"r":["$","$2","h",{"children":[null,["$","$L1f",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L21",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$22",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Getting started"}],["$","meta","1",{"name":"description","content":"Two steps from nothing to a running Frappe bench on your machine."}],["$","meta","2",{"property":"og:title","content":"Getting started"}],["$","meta","3",{"property":"og:description","content":"Two steps from nothing to a running Frappe bench on your machine."}],["$","meta","4",{"property":"og:image","content":"https://opensource.rtcamp.com/Frappe-Manager/v1.0.0/og/docs/getting-started/image.png"}],["$","meta","5",{"name":"twitter:card","content":"summary_large_image"}],["$","meta","6",{"name":"twitter:title","content":"Getting started"}],["$","meta","7",{"name":"twitter:description","content":"Two steps from nothing to a running Frappe bench on your machine."}],["$","meta","8",{"name":"twitter:image","content":"https://opensource.rtcamp.com/Frappe-Manager/v1.0.0/og/docs/getting-started/image.png"}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@23","v":null,"s":"$c"}},"a":"$@24","u":"$@25","b":"NfOojbb-Iv10gPqztfHLE"}
+26:I[97367,["$3","$4","$5","$6","$7"],"OutletBoundary"]
+19:["$","p",null,{"children":"Bake the bench into an immutable image and ship it with a rolling swap that minimises downtime."}]
+1a:["$","script","script-0",{"src":"/Frappe-Manager/v1.0.0/_next/static/chunks/0tbyz_bc_88jm.js","async":true}]
+1b:["$","script","script-1",{"src":"/Frappe-Manager/v1.0.0/_next/static/chunks/2bb48c4ejvy1x.js","async":true}]
+1c:["$","$L26",null,{"children":["$","$22",null,{"name":"Next.MetadataOutlet","children":"$@27"}]}]
+25:true
+c:300
+27:null
+c:C
+24:0
+a:"$undefined"
+23:"$undefined"
+1d:"$undefined"

@@ -1,0 +1,104 @@
+# Frappe Manager
+
+> Documentation for Frappe Manager: simple local Frappe development and deployment
+
+## Home
+
+- [Frappe Manager](https://opensource.rtcamp.com/Frappe-Manager/): `fmx` runs Frappe and ERPNext benches on Docker.
+
+## Getting Started
+
+- [Getting started](https://opensource.rtcamp.com/Frappe-Manager/getting-started/): Two steps from nothing to a running Frappe bench on your machine.
+- [Installation](https://opensource.rtcamp.com/Frappe-Manager/getting-started/installation/): fmx does not install itself.
+- [Your first bench](https://opensource.rtcamp.com/Frappe-Manager/getting-started/quick-start/): This assumes fmx is installed.
+
+## Concepts
+
+- [How fmx works](https://opensource.rtcamp.com/Frappe-Manager/concepts/): A **bench** is a set of containers, not a single website: the web process, an nginx in front of it, background workers, a scheduler, socketio, and a cache and a queue Redis.
+- [Runtimes: mount vs image](https://opensource.rtcamp.com/Frappe-Manager/concepts/runtimes/): Runtime decides where a bench's code lives, and it is locked in at `fmx create`.
+- [Environments: dev vs prod](https://opensource.rtcamp.com/Frappe-Manager/concepts/environments/): Environment decides how the web process runs: `dev` serves through Frappe's auto-reloading dev server, `prod` through Gunicorn.
+- [Web serving and concurrency](https://opensource.rtcamp.com/Frappe-Manager/concepts/web-serving/): How a request reaches your site, and how many requests a bench can handle at once.
+- [Background jobs and workers](https://opensource.rtcamp.com/Frappe-Manager/concepts/background-jobs/): Slow work, sending bulk email, building a report, importing a CSV, runs in its own container instead of blocking a web request.
+- [Draining and pausing jobs](https://opensource.rtcamp.com/Frappe-Manager/concepts/draining-and-pausing-jobs/): Stopping, restarting, updating or deploying a bench can land in the middle of a job a worker is still running.
+
+## Guides
+
+- [Guides](https://opensource.rtcamp.com/Frappe-Manager/guides/): Your bench already exists, dev or prod, laptop or server.
+- [App management](https://opensource.rtcamp.com/Frappe-Manager/guides/app-management/): Install apps when you create a bench, or add and update them later with `fmx apps add`.
+- [Python and Node versions](https://opensource.rtcamp.com/Frappe-Manager/guides/python-node-versions/): Every Frappe bench needs a specific Python version for its virtual environment and a specific Node version for asset compilation.
+- [VS Code integration](https://opensource.rtcamp.com/Frappe-Manager/guides/vscode/): `fmx code` attaches VS Code to a bench's running frappe container, so you edit the mounted workspace with the bench's own Python interpreter and tooling.
+- [Admin tools](https://opensource.rtcamp.com/Frappe-Manager/guides/admin-tools/): Mailpit catches every mail a site sends, and Adminer browses its database.
+- [Monitoring with New Relic](https://opensource.rtcamp.com/Frappe-Manager/guides/telemetry/): Only the `prod` web process can report to New Relic APM: the agent is wired into the Gunicorn wrapper, and a `dev` bench's `bench serve` never sees it.
+- [Domains and remote access](https://opensource.rtcamp.com/Frappe-Manager/guides/domains/): How requests reach a bench, how to serve it on more than one domain, and how to expose a local bench to the internet.
+- [Customizing the bench's nginx](https://opensource.rtcamp.com/Frappe-Manager/guides/nginx-customization/): Add your own nginx directives, server blocks, or take over a whole domain, without fmx's own render overwriting what you wrote.
+- [HTTPS certificates](https://opensource.rtcamp.com/Frappe-Manager/guides/ssl/): Frappe Manager issues and installs Let's Encrypt certificates for your benches using either the HTTP-01 challenge (the default) or DNS-01 through Cloudflare.
+- [DNS-01 and wildcard certificates](https://opensource.rtcamp.com/Frappe-Manager/guides/ssl-dns/): This page is the DNS-01 half of [HTTPS certificates](ssl.md): issuing through Cloudflare, covering a wildcard domain, and delegating the challenge record when your zone lives elsewhere.
+- [Bringing your own certificate](https://opensource.rtcamp.com/Frappe-Manager/guides/ssl-custom/): This page is the non-ACME half of [HTTPS certificates](ssl.md): importing a certificate you already hold with `--custom`, trusting a private CA, and issuing locally-trusted certificates for development with `--dev`.
+- [Where TLS terminates](https://opensource.rtcamp.com/Frappe-Manager/guides/ssl-topology/): This page is about placement, not issuance: running fmx's own nginx in front of a Docker project that is not a bench, and putting something else, such as Cloudflare or a load balancer, in front of fmx itself.
+- [Renewals and troubleshooting](https://opensource.rtcamp.com/Frappe-Manager/guides/ssl-renewals/): This page covers what happens after a certificate is issued: the renewal cron, what to check when something fails, where the files live on disk, and the credential security notes.
+- [Hosting on a server](https://opensource.rtcamp.com/Frappe-Manager/guides/hosting/): The end-to-end runbook: from a fresh Ubuntu server to production benches served over HTTPS, one domain per client.
+- [Backup and restore](https://opensource.rtcamp.com/Frappe-Manager/guides/backup-restore/): Three tools, three surfaces.
+- [External database](https://opensource.rtcamp.com/Frappe-Manager/guides/external-database/): By default every site fmx creates lives on `mariadb`, the MariaDB container fmx runs and owns.
+
+## Deployment
+
+- [Deployment](https://opensource.rtcamp.com/Frappe-Manager/deploy/): fmx runs a bench in one of two **runtimes**:
+- [How a bake works](https://opensource.rtcamp.com/Frappe-Manager/deploy/bake/): **`fmx bake`** builds an image **pair**: an app image (code, venv and built assets) and a matching nginx companion that serves its static assets, named together by a label so they always travel, deploy and prune together.
+- [How a switch works](https://opensource.rtcamp.com/Frappe-Manager/deploy/pipeline/): This page covers the mechanics behind every `fmx switch`: the pipeline it runs, the maintenance window it may raise, and the rolling swap that moves traffic; start at [Deployment](index.md) if you haven't run your first deploy yet.
+- [Switch hooks](https://opensource.rtcamp.com/Frappe-Manager/deploy/hooks/): Switch hooks run your own scripts at fixed points in the pipeline described in [Deployment](index.md).
+- [Releases, history and pruning](https://opensource.rtcamp.com/Frappe-Manager/deploy/releases/): This page covers what gets recorded after every switch, and how `fmx prune` trims it back down; see [Deployment](index.md) for the full lifecycle.
+- [Rollback](https://opensource.rtcamp.com/Frappe-Manager/deploy/rollback/): The deploy went bad.
+- [Transports and platforms](https://opensource.rtcamp.com/Frappe-Manager/deploy/transports/): A deploy is two commands, run on the host that owns the bench:
+
+## Commands
+
+- [Commands](https://opensource.rtcamp.com/Frappe-Manager/commands/): Every `fmx` command has a page here: arguments, options and worked examples.
+- [fmx create](https://opensource.rtcamp.com/Frappe-Manager/commands/create/): Create a new bench, or add a site to one that already exists.
+- [fmx start](https://opensource.rtcamp.com/Frappe-Manager/commands/start/): Start what is stopped, from the files as they are, and nothing else.
+- [fmx stop](https://opensource.rtcamp.com/Frappe-Manager/commands/stop/): Stop a bench's containers, admin tools and workers.
+- [fmx restart](https://opensource.rtcamp.com/Frappe-Manager/commands/restart/): Restart bench services: web and workers by default, redis and nginx on request.
+- [fmx delete](https://opensource.rtcamp.com/Frappe-Manager/commands/delete/): Delete a whole bench, or one site out of one.
+- [fmx reset](https://opensource.rtcamp.com/Frappe-Manager/commands/reset/): Destroy one site: drop its database and reinstall every app, losing all site data.
+- [fmx list](https://opensource.rtcamp.com/Frappe-Manager/commands/list/): List all benches with status, runtime, installed apps and deploy state.
+- [fmx info](https://opensource.rtcamp.com/Frappe-Manager/commands/info/): Show a bench's URL, credentials, apps, deploy history and live service state.
+- [fmx shell](https://opensource.rtcamp.com/Frappe-Manager/commands/shell/): Open a shell in one of a bench's containers, or run a command in it.
+- [fmx code](https://opensource.rtcamp.com/Frappe-Manager/commands/code/): Write fmx's VSCode devcontainer config into the bench's container, then launch VSCode and attach to it.
+- [fmx logs](https://opensource.rtcamp.com/Frappe-Manager/commands/logs/): Show a bench's web server log, or a container's log with --service.
+- [fmx compose](https://opensource.rtcamp.com/Frappe-Manager/commands/compose/): Run docker compose against a bench with all of its compose files already wired up.
+- [fmx update](https://opensource.rtcamp.com/Frappe-Manager/commands/update/): Change a bench's runtime, networking and site settings, showing the plan before it applies.
+- [fmx apps](https://opensource.rtcamp.com/Frappe-Manager/commands/apps/): Manage the apps installed on a bench.
+- [fmx domain](https://opensource.rtcamp.com/Frappe-Manager/commands/domain/): Manage a bench's alias domains.
+- [fmx tools](https://opensource.rtcamp.com/Frappe-Manager/commands/tools/): Manage a bench's admin tools.
+- [fmx telemetry](https://opensource.rtcamp.com/Frappe-Manager/commands/telemetry/): Manage a bench's telemetry (APM) backends.
+- [fmx jobs](https://opensource.rtcamp.com/Frappe-Manager/commands/jobs/): Pause and resume a bench's background job processing (RQ workers).
+- [fmx ngrok](https://opensource.rtcamp.com/Frappe-Manager/commands/ngrok/): Expose a running bench on a public ngrok URL.
+- [fmx auth](https://opensource.rtcamp.com/Frappe-Manager/commands/auth/): Put an HTTP basic auth prompt in front of a bench: the site, the admin tools, or both.
+- [fmx maintenance](https://opensource.rtcamp.com/Frappe-Manager/commands/maintenance/): Put a bench's domains, aliases included, behind a maintenance page.
+- [fmx ssl](https://opensource.rtcamp.com/Frappe-Manager/commands/ssl/): Issue, import, renew, list and remove certificates, and manage DNS credentials and the dev CA.
+- [fmx bake](https://opensource.rtcamp.com/Frappe-Manager/commands/bake/): Build a bench's apps (or --apps/--config) into an app image for fmx switch or fmx create --runtime image.
+- [fmx switch](https://opensource.rtcamp.com/Frappe-Manager/commands/switch/): Switch a bench to an already-built image, or roll back.
+- [fmx prune](https://opensource.rtcamp.com/Frappe-Manager/commands/prune/): Reclaim this bench's disk: old deploy releases, old backup sessions, oversized logs.
+- [fmx services](https://opensource.rtcamp.com/Frappe-Manager/commands/services/): Manage the shared database servers and nginx proxy every bench uses.
+- [fmx migrate](https://opensource.rtcamp.com/Frappe-Manager/commands/migrate/): Bring benches up to the current version.
+- [fmx self](https://opensource.rtcamp.com/Frappe-Manager/commands/self/): Manage the fmx installation itself: upgrade it, pull images, stop everything, uninstall.
+
+## Reference
+
+- [Reference](https://opensource.rtcamp.com/Frappe-Manager/reference/): Lookup, not learning.
+- [Configuration files](https://opensource.rtcamp.com/Frappe-Manager/reference/configuration/): Frappe Manager stores settings in TOML configuration files at two scopes:
+- [Logs and debugging](https://opensource.rtcamp.com/Frappe-Manager/reference/logs/): Three kinds of log: what the `fmx` CLI itself did, what a bench's Frappe processes wrote to disk, and what a container printed to stdout.
+- [Migrations](https://opensource.rtcamp.com/Frappe-Manager/reference/migrations/): Updating the `fmx` CLI does not update what it manages.
+- [Migration history](https://opensource.rtcamp.com/Frappe-Manager/reference/migration-history/): What each shipped migration actually did, in full.
+- [Process locks](https://opensource.rtcamp.com/Frappe-Manager/reference/locks/): fmx processes on one host coordinate through lock files under `~/frappe/locks/`, so two of them can no longer corrupt a host or a bench by running blind to each other.
+- [What fmx writes](https://opensource.rtcamp.com/Frappe-Manager/reference/state-changes/): Most fmx commands write more than the thing you asked for.
+- [Architecture](https://opensource.rtcamp.com/Frappe-Manager/reference/architecture/): How fmx's containers, networks and volumes fit together, and the path a request takes to reach your code.
+- [Inside the bench container](https://opensource.rtcamp.com/Frappe-Manager/reference/bench-container/): `fmx` is the name of two different programs, and which one you are running depends on where you are standing.
+- [Scripting fmx](https://opensource.rtcamp.com/Frappe-Manager/reference/scripting/): Everything here was run against this repo's `fmx` (`uv run fmx ...`; a packaged install may be older).
+
+## FAQ and troubleshooting
+
+- [FAQ and troubleshooting](https://opensource.rtcamp.com/Frappe-Manager/faq/): Two halves: **something is broken** below, then **questions** about how fmx works.
+
+## Changelog
+
+- [Changelog](https://opensource.rtcamp.com/Frappe-Manager/changelog/): All notable changes to Frappe Manager are documented here.
