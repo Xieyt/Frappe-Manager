@@ -22,6 +22,7 @@ on:
       - 'zensical.toml'
       - 'website/**'
       - 'scripts/docs_to_mdx.py'
+      - 'scripts/generate_llms_txt.py'
   workflow_dispatch:
     inputs:
       version:
@@ -56,6 +57,12 @@ jobs:
           version: 'latest'
       - name: Install Python dependencies
         run: uv sync --no-dev
+      # app/llms.txt and app/llms-full.txt (website/app/) read these straight
+      # off disk at request time; the build fails outright without them
+      # (see app/llms-full.txt/route.ts), same as pages.yml needs them for
+      # its own llms.txt before the zensical build.
+      - name: Generate llms.txt and llms-full.txt
+        run: uv run python scripts/generate_llms_txt.py
       - name: Generate MDX content from docs/
         run: uv run python scripts/docs_to_mdx.py
 
