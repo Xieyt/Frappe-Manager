@@ -1752,7 +1752,7 @@ Renewal resolves a DNS-01 certificate's credentials afresh every time, from the 
 
 If acme.sh has no record of a certificate (its account was reset, or its files were removed by hand), renewal falls back to a full re-issue instead of failing, printing `Certificate not found in acme.sh, re-issuing`. That is a fresh ACME challenge, so it counts against the same weekly duplicate-certificate rate limit as any other issuance.
 
-`--test-ca` rehearses a renewal against Let's Encrypt's staging CA the same way it does for `fmx ssl add`: nothing is kept, so check a suspected problem there before spending a real attempt. `FM_LETSENCRYPT_STAGING` does the same for every issue and renew, without passing the flag each time.
+`--test-ca` rehearses a renewal against Let's Encrypt's staging CA the same way it does for `fmx ssl add`: nothing is kept, so check a suspected problem there before spending a real attempt. `FMX_LETSENCRYPT_STAGING` does the same for every issue and renew, without passing the flag each time.
 
 **[Tip] Check the cron environment**
 
@@ -3012,7 +3012,7 @@ shows the new tag as current. `fmx bake --push --json` also reports the pushed d
 
 `image` is the repository; `tag` is separate and defaults to the short commit sha. The action composes them, so it always knows the exact ref and never reads it back out of fmx's output; the ref it shipped is available afterwards as the `image` output.
 
-It installs `fmx` on the runner from a **git ref**, not PyPI (the released version predates the current bake/switch surface); `fmx-version` takes any branch, tag or sha, and `FM_VERSION` overrides it without editing the workflow.
+It installs `fmx` on the runner from a **git ref**, not PyPI (the released version predates the current bake/switch surface); `fmx-version` takes any branch, tag or sha, and `FMX_VERSION` overrides it without editing the workflow.
 
 On the **switch target** it installs nothing: it checks PATH, then `~/.local/bin`, `/usr/local/bin` and `/usr/bin`, trying `fmx` before the retired `fm` name at each, then runs `--version` on what it found. `fmx-remote-path` names it explicitly when it lives somewhere else. That check runs **before the bake**, deliberately: a bake is minutes of build plus a registry push, and finding out afterwards that the switch can't start wastes all of it.
 
@@ -3039,18 +3039,18 @@ Paths are relative to the workspace, so the job needs `actions/checkout` first; 
 
 ### Secrets in a committed config [#secrets-in-a-committed-config]
 
-Every overlay the action passes is run through `FM_ACTION_*` environment expansion first, so a config file can live in the repo while its secrets live in the environment:
+Every overlay the action passes is run through `FMX_ACTION_*` environment expansion first, so a config file can live in the repo while its secrets live in the environment:
 
 ```toml
 # ci/prod.toml, committed
 [build]
-base_image = "ghcr.io/acme/frappe-private:${FM_ACTION_BASE_TAG}"
+base_image = "ghcr.io/acme/frappe-private:${FMX_ACTION_BASE_TAG}"
 ```
 
 ```yaml
 - uses: rtCamp/Frappe-Manager@main
   env:
-    FM_ACTION_BASE_TAG: ${{ vars.BASE_TAG }}
+    FMX_ACTION_BASE_TAG: ${{ vars.BASE_TAG }}
   with:
     image: ghcr.io/acme/mybench
     config-files: ci/prod.toml
@@ -3058,17 +3058,17 @@ base_image = "ghcr.io/acme/frappe-private:${FM_ACTION_BASE_TAG}"
 
 Three rules, each deliberate:
 
-- Only names starting with `FM_ACTION_` are substituted, so `$HOME` or `$PATH` inside a config value stays exactly as written.
-- A referenced `FM_ACTION_*` variable that isn't set is an **error**, not an empty string and not the literal text.
+- Only names starting with `FMX_ACTION_` are substituted, so `$HOME` or `$PATH` inside a config value stays exactly as written.
+- A referenced `FMX_ACTION_*` variable that isn't set is an **error**, not an empty string and not the literal text.
 - Only the variable **names** are logged, never the values.
 
-Shell default syntax like `${FM_ACTION_TOKEN:-fallback}` is refused rather than passed through. The expanded result is written to a mode-600 file and fmx is given the path, so the secret never appears in a command line.
+Shell default syntax like `${FMX_ACTION_TOKEN:-fallback}` is refused rather than passed through. The expanded result is written to a mode-600 file and fmx is given the path, so the secret never appears in a command line.
 
 ## If it goes wrong [#if-it-goes-wrong]
 
 - **The target's fmx can't be found.** The action's pre-flight check fails before the bake runs, so you don't burn build minutes and a registry push on a deploy that can't land. Set `fmx-remote-path`, or install `fmx` on the target first.
 - **A `config-files` path doesn't exist.** The action reports it instead of silently skipping it; check the path is relative to the checked-out repo and that `actions/checkout` ran first.
-- **An `FM_ACTION_*` variable is missing.** The action errors rather than substituting an empty string or the literal `${FM_ACTION_...}` text; a typo would otherwise survive as a literal credential and fail much later and much more confusingly.
+- **An `FMX_ACTION_*` variable is missing.** The action errors rather than substituting an empty string or the literal `${FMX_ACTION_...}` text; a typo would otherwise survive as a literal credential and fail much later and much more confusingly.
 
 ## Go deeper [#go-deeper]
 
@@ -3313,7 +3313,7 @@ fmx list
 
 **[Note] Not under ~/frappe?**
 
-Both commands fail to find anything if `FRAPPE_MANAGER_HOME` was set to something other than `~/frappe` in the previous operator's shell profile. Check there before assuming nothing was installed.
+Both commands fail to find anything if `FMX_HOME` was set to something other than `~/frappe` in the previous operator's shell profile. Check there before assuming nothing was installed.
 
 
 ## Get a bench's credentials [#credentials]
@@ -8348,7 +8348,7 @@ The `[auth]` table guarding a bench's web and admin-tools surfaces, per-site ove
 
 **Environment variables** (/lookup/configuration/environment)
 
-`FRAPPE_MANAGER_HOME`, `FM_LETSENCRYPT_STAGING`, `DOCKER_HOST`, CI detection, and every other variable fmx reads.
+`FMX_HOME`, `FMX_LETSENCRYPT_STAGING`, `DOCKER_HOST`, CI detection, and every other variable fmx reads.
 
 
 **Workspace layout** (/lookup/workspace)
@@ -8503,7 +8503,7 @@ style = "rail"             # rail | box | flat | ascii
 "fm.env.prod" = "bold magenta"   # per-token style overrides
 ```
 
-**Env overrides:** `FM_THEME` and `FM_STYLE` win over the config file. `NO_COLOR` is honored automatically.
+**Env overrides:** `FMX_THEME` and `FMX_STYLE` win over the config file. `NO_COLOR` is honored automatically.
 
 ---
 
@@ -9691,29 +9691,36 @@ Source: `docs/lookup/configuration/environment.mdx`
 
 fmx also reads a handful of environment variables: some locate fmx itself, others override a config value for one run without editing the file.
 
-### `FRAPPE_MANAGER_HOME` [#env-frappe-manager-home]
+**[Note] FM_ names are gone, not aliased**
+
+Every variable fmx reads now carries the `FMX_` prefix. An `FM_`-named variable left over from an older setup is silently ignored rather than silently working, so the rename below is spelled out loudly instead of a leftover name quietly doing nothing.
+
+
+### `FMX_HOME` [#env-fmx-home]
 
 (Default: `~/frappe`; Type: directory path)
 
 Root directory for all fmx data (benches, services, logs, configs). Must be set before any `fmx` command.
 
 ```bash
-export FRAPPE_MANAGER_HOME=/srv/frappe
+export FMX_HOME=/srv/frappe
 fmx create shop/erp.localhost
 ```
 
 Everything moves with it; [Workspace layout](/lookup/workspace) shows the tree it produces. Export it from your shell profile to make it stick across sessions.
 
+`FRAPPE_MANAGER_HOME` still works: every published version before this one read that name, and it sits in people's cron entries and CI. `FMX_HOME` wins when both are set.
+
 ---
 
-### `FM_LETSENCRYPT_STAGING` [#env-fm-letsencrypt-staging]
+### `FMX_LETSENCRYPT_STAGING` [#env-fmx-letsencrypt-staging]
 
 (Default: unset (off); Type: `1`, `true` or `yes` enables staging; any other value, including unset, leaves it off)
 
 Force staging Let's Encrypt server for testing. Prevents hitting production rate limits.
 
 ```bash
-export FM_LETSENCRYPT_STAGING=1
+export FMX_LETSENCRYPT_STAGING=1
 fmx ssl add mybench/example.com
 ```
 
@@ -9765,12 +9772,12 @@ Detecting one flips fmx to `--non-interactive` and plain `--progress` automatica
 
 | Variable | Effect |
 |---|---|
-| `FM_THEME` | Output color theme override (`default`, `mono`, `high-contrast`); wins over `[output] theme` |
-| `FM_STYLE` | Output layout override (`rail`, `box`, `flat`, `ascii`); wins over `[output] style` |
+| `FMX_THEME` | Output color theme override (`default`, `mono`, `high-contrast`); wins over `[output] theme` |
+| `FMX_STYLE` | Output layout override (`rail`, `box`, `flat`, `ascii`); wins over `[output] style` |
 | `NO_COLOR` | Disables colored output entirely |
 | `GITHUB_TOKEN`, `GIT_TOKEN` | GitHub token for private app repos (`fmx create` / `fmx bake`); either name works, and whichever is set is forwarded into the containers that provision apps |
 | `NGROK_AUTHTOKEN` | ngrok auth token for `fmx ngrok` |
-| `FM_DOCKER_IMAGE_TAG` | Override the fmx stack image tag (testing only) |
+| `FMX_DOCKER_IMAGE_TAG` | Override the fmx stack image tag (testing only) |
 | `DOCKER_DEFAULT_PLATFORM` | Forwarded during `fmx bake`, same as `GIT_TOKEN` above; also set for the duration of a cross-arch bake to steer the provisioning containers, which take no `--platform` of their own, then restored to whatever it was before |
 | `UV_LINK_MODE` | Forwarded into the provisioning containers unchanged, same as `GIT_TOKEN` above |
 | `SSH_AUTH_SOCK` | Host ssh-agent socket; required for `fmx shell --ssh-agent` on Linux (macOS reaches the host agent through the container runtime instead, and never reads this variable) |
@@ -9800,13 +9807,15 @@ curl -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash -s -- 
 
 | Flag | Environment | What it does |
 | --- | --- | --- |
-| `--non-interactive` | `FM_NON_INTERACTIVE` | Skips every prompt, taking provided or default values. Implied when stdin is not a terminal, so a plain `curl \| bash` is already non-interactive. |
-| `--username NAME` | `FM_USERNAME` | User to create or configure. Root only; default `frappe`. |
-| `--password PASS` | `FM_PASSWORD` | Password for that created user. Root only; alias `--pass`. |
-| `--dev` | `FM_DEV` | Installs from the `develop` branch instead of PyPI. Re-running with it replaces an existing stable install. |
-| `--branch NAME` | `FM_BRANCH` | Installs from that git branch; implies `--dev`. |
-| `--force` | `FM_FORCE` | Reinstalls every component regardless of what is already present. |
+| `--non-interactive` | `FMX_INSTALL_NON_INTERACTIVE` | Skips every prompt, taking provided or default values. Implied when stdin is not a terminal, so a plain `curl \| bash` is already non-interactive. |
+| `--username NAME` | `FMX_INSTALL_USERNAME` | User to create or configure. Root only; default `frappe`. |
+| `--password PASS` | `FMX_INSTALL_PASSWORD` | Password for that created user. Root only; alias `--pass`. |
+| `--dev` | `FMX_INSTALL_DEV` | Installs from the `develop` branch instead of PyPI. Re-running with it replaces an existing stable install. |
+| `--branch NAME` | `FMX_INSTALL_BRANCH` | Installs from that git branch; implies `--dev`. |
+| `--force` | `FMX_INSTALL_FORCE` | Reinstalls every component regardless of what is already present. |
 | `--help` | | Prints the script's own reference. |
+
+These carry their own `FMX_INSTALL_` prefix, separate from the `FMX_` names fmx itself reads, so a setting meant for the installer can never be mistaken for one the CLI reads.
 
 In a provisioning tool, prefer the environment variables over flags; both reach the same switches.
 
@@ -9831,10 +9840,10 @@ A `--dev` or `--branch` install is ahead of the release on PyPI, so [`fmx self u
 
 Source: `docs/lookup/workspace.mdx`
 
-Everything lives under one root, `~/frappe/` by default. Set `FRAPPE_MANAGER_HOME` before any fmx command to move it; everything below moves with it, except `~/.cache/fm/recent_sites.json` (shell completion/prompt history), which always stays under your real home directory.
+Everything lives under one root, `~/frappe/` by default. Set `FMX_HOME` before any fmx command to move it; everything below moves with it, except `~/.cache/fm/recent_sites.json` (shell completion/prompt history), which always stays under your real home directory.
 
 ```bash
-export FRAPPE_MANAGER_HOME=/srv/frappe
+export FMX_HOME=/srv/frappe
 ```
 
 ## The root [#the-root]
@@ -10587,7 +10596,7 @@ No structural changes. Every bench's compose images are re-tagged to the v0.20.0
 | Telemetry | NewRelic settings → `[telemetry.newrelic]`, from either the unreleased `[monitoring]` shape or v0.19.0's flat keys; neither old shape was ever read, so a bench on v0.19.0 silently stopped reporting until this step runs; old keys deleted, never left beside the new table |
 | Global proxy | access-log format brought up to the version this fmx ships (a container reads its env once, at creation, so a template change alone would only reach newly created hosts) |
 
-**Service rename, applied to every bench:** before any bench comes down, fmx checks the frappe/nginx images this version retags benches onto can actually be pulled (honouring `FM_DOCKER_IMAGE_TAG`). That preflight is a pure refusal, nothing touched and every bench still running:
+**Service rename, applied to every bench:** before any bench comes down, fmx checks the frappe/nginx images this version retags benches onto can actually be pulled (honouring `FMX_DOCKER_IMAGE_TAG`). That preflight is a pure refusal, nothing touched and every bench still running:
 
 ```
 ⛔ The fmx 1.0.0 images are not available (ghcr.io/rtcamp/frappe-manager-frappe:v1.0.0:

@@ -1,9 +1,9 @@
 # Workspace layout (/lookup/workspace)
 
-Everything lives under one root, `~/frappe/` by default. Set `FRAPPE_MANAGER_HOME` before any fmx command to move it; everything below moves with it, except `~/.cache/fm/recent_sites.json` (shell completion/prompt history), which always stays under your real home directory.
+Everything lives under one root, `~/frappe/` by default. Set `FMX_HOME` before any fmx command to move it; everything below moves with it, except `~/.cache/fm/recent_sites.json` (shell completion/prompt history), which always stays under your real home directory.
 
 ```bash
-export FRAPPE_MANAGER_HOME=/srv/frappe
+export FMX_HOME=/srv/frappe
 ```
 
 ## The root [#the-root]

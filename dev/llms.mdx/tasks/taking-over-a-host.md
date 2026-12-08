@@ -10,7 +10,7 @@ fmx list
 `fmx services info` reports live container state for the shared proxy and database, the ports the proxy publishes, which proxies in front of it are trusted, and how many benches sit on it. `fmx list` cards up every bench's status, runtime, installed apps and deploy state.
 
 <Callout type="info" title="Not under ~/frappe?">
-Both commands fail to find anything if `FRAPPE_MANAGER_HOME` was set to something other than `~/frappe` in the previous operator's shell profile. Check there before assuming nothing was installed.
+Both commands fail to find anything if `FMX_HOME` was set to something other than `~/frappe` in the previous operator's shell profile. Check there before assuming nothing was installed.
 </Callout>
 
 ## Get a bench's credentials [#credentials]

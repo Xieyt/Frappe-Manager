@@ -102,7 +102,7 @@ The `[auth]` table guarding a bench's web and admin-tools surfaces, per-site ove
 </Card>
 
 <Card title="Environment variables" href="/lookup/configuration/environment">
-`FRAPPE_MANAGER_HOME`, `FM_LETSENCRYPT_STAGING`, `DOCKER_HOST`, CI detection, and every other variable fmx reads.
+`FMX_HOME`, `FMX_LETSENCRYPT_STAGING`, `DOCKER_HOST`, CI detection, and every other variable fmx reads.
 </Card>
 
 <Card title="Workspace layout" href="/lookup/workspace">
