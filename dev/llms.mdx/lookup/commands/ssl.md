@@ -277,7 +277,7 @@ For an external Docker project on the fm-frontend-network network.
 </Option>
 
 <Option flag="--dev" default="false">
-Issue from fmx's local CA, so no internet or public DNS is needed. Bench mode only.
+Issue from fmx's local CA, so no internet or public DNS is needed.
 </Option>
 
 <Option flag="--skip-dns-check" default="false">
@@ -289,7 +289,7 @@ Wait up to 5 min for the CNAME. Standalone mode, or a bench dns01 issuance with 
 </Option>
 
 <Option flag="--custom" default="false">
-Import an operator-supplied certificate instead of issuing one. Needs --cert and --key. Bench mode only.
+Import an operator-supplied certificate instead of issuing one. Needs --cert and --key.
 </Option>
 
 <Option flag="--cert" placeholder="PATH">
