@@ -1,6 +1,6 @@
 # Reference (/lookup)
 
-Lookup, not learning. These pages are written to be searched and deep-linked rather than read front to back. For the mental model start at [How fmx works](/understand); for jobs to do see [Guides](/tasks).
+For the mental model start at [How fmx works](/understand); for jobs to do see [Guides](/tasks).
 
 <Cards>
 <Card title="Commands" href="/lookup/commands">

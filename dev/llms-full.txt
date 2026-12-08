@@ -48,12 +48,12 @@ Both need Docker already present; [Installing fmx with uv, pipx or pip](/tasks/i
 
 **Install fmx and create your first bench** (/start)
 
-Tutorials: nothing assumed, one path, no decisions. Start to finish in two short pages.
+From a bare machine to the Frappe desk in your browser, in two short pages.
 
 
 **Do one specific thing** (/tasks)
 
-Add an app, issue a certificate, roll back a release: written for someone who already has a bench running.
+Add an app, issue a certificate, roll back a release, on a bench you already have.
 
 
 **Something is broken** (/troubleshoot)
@@ -68,7 +68,7 @@ The model behind the commands: runtimes, environments, what a bench actually is.
 
 **Look up a command or a config key** (/lookup)
 
-Every flag, every config key, every default, in one scannable place.
+Every flag, every config key, every default.
 
 
 
@@ -78,7 +78,7 @@ Every flag, every config key, every default, in one scannable place.
 
 Source: `docs/start/index.mdx`
 
-Three tutorials, in order: install fmx, run a bench on your machine, then put one on a server. Each assumes nothing but the one before it, and each is one path with no decisions to make along the way.
+Install fmx, run a bench on your machine, then put one on a server.
 
 
 **Installing fmx** (/start/install-fmx)
@@ -143,7 +143,7 @@ Success looks like a version number, for example `1.0.0`. If it says `command no
 
 
 
-Installing with `uv`, `pipx` or `pip` instead, a development branch, or shell completion: [Installing fmx with uv, pipx or pip](/tasks/installing-fmx-with-uv-pipx-or-pip). The WSL 2 specifics for Windows (keeping `~/frappe` off `/mnt/c`, the Windows 10 hosts-file entry): [Running fmx on Windows](/tasks/run-fmx-on-windows). Keeping an install current: [Upgrading fmx](/tasks/upgrade-fmx).
+Every option the script takes (unattended runs, the user it creates as root, dev builds): [The install script](/lookup/installer). Installing with `uv`, `pipx` or `pip` instead, a development branch, or shell completion: [Installing fmx with uv, pipx or pip](/tasks/installing-fmx-with-uv-pipx-or-pip). The WSL 2 specifics for Windows (keeping `~/frappe` off `/mnt/c`, the Windows 10 hosts-file entry): [Running fmx on Windows](/tasks/run-fmx-on-windows). Keeping an install current: [Upgrading fmx](/tasks/upgrade-fmx).
 
 ## Next [#next]
 
@@ -217,7 +217,7 @@ SSH in as `root` and run the installer:
 curl -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash
 ```
 
-Run as root on a fresh server it does the whole setup: creates a `frappe` user to own the benches, puts it in the `sudo` and `docker` groups, installs Docker Engine and Compose, installs `uv` and `fmx` for that user, and sets up its `PATH` and shell completion. Piped like this it takes the defaults without prompting; `--username` and `--password` override them.
+Run as root on a fresh server it does the whole setup: creates a `frappe` user to own the benches, puts it in the `sudo` and `docker` groups, installs Docker Engine and Compose, installs `uv` and `fmx` for that user, and sets up its `PATH` and shell completion. Piped like this it takes the defaults without prompting; `--username` and `--password` override them, and [The install script](/lookup/installer) has every option.
 
 Then become that user and check it answers:
 
@@ -286,7 +286,7 @@ A second domain on this same server repeats steps 3 to 5 (a new bench, or `fmx c
 
 Source: `docs/tasks/index.mdx`
 
-One page per job. Every one opens with the command and how to tell it worked.
+One page per job.
 
 ## On your machine [#on-your-machine]
 
@@ -1958,7 +1958,7 @@ fmx's own safety nets (the configuration and database snapshots it takes before 
 
 ## Three tools, three surfaces [#three-tools-three-surfaces]
 
-fmx has no site-data backup command and does not wrap `bench backup`: this is entirely Frappe's job, reached through `fmx shell`. Knowing which one you are talking to is most of this page:
+fmx has no site-data backup command and does not wrap `bench backup`: this is entirely Frappe's job, reached through `fmx shell`. Which tool owns what:
 
 | Tool | Owns | Commands |
 |---|---|---|
@@ -3112,7 +3112,7 @@ pipx install --python 3.14 frappe-manager
 pip install frappe-manager
 ```
 
-Any of these puts `fmx` on your `PATH`. Use these instead of the install script when Docker, Git and a Python 3.13/3.14 interpreter are already on the machine; the script's job is setting those up too.
+Any of these puts `fmx` on your `PATH`. Use these instead of [the install script](/lookup/installer) when Docker, Git and a Python 3.13/3.14 interpreter are already on the machine; the script's job is setting those up too.
 
 ## How to tell it worked [#how-to-tell-it-worked]
 
@@ -3215,7 +3215,7 @@ pipx install --python 3.14 \
 curl -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash -s -- --branch develop
 ```
 
-`--branch NAME` installs from that branch and implies `--dev`; the branch also decides which copy of the script itself is fetched, which is why both halves of the command move together, change one and you'd fetch `develop`'s script to install a different branch. `--dev` alone is the same thing pinned to `develop`. Re-running replaces an existing stable install.
+`--branch NAME` installs from that branch and implies `--dev`; `--dev` alone is the same thing pinned to `develop`. Re-running replaces an existing stable install. Full option reference: [The install script](/lookup/installer).
 
 
 
@@ -3223,27 +3223,6 @@ curl -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash -s -- 
 
 A dev build is ahead of the released version on PyPI, so `fmx self upgrade` reports it up to date and leaves it alone rather than downgrade the CLI under benches a newer fmx wrote. Re-run the install command above instead.
 
-
-## Running the install script non-interactively [#running-the-install-script-non-interactively]
-
-The install script (the method that also sets up Docker) supports unattended runs for provisioning:
-
-```bash
-curl -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash -s -- --non-interactive
-```
-
-Piped like this it's already non-interactive, since stdin isn't a terminal. Run as root it creates a user to own the benches (`--username`, default `frappe`); run as yourself it configures the account you're in.
-
-| Flag | Environment equivalent | What it does |
-| --- | --- | --- |
-| `--force` | `FM_FORCE` | Reinstalls every component regardless of version. |
-| `--non-interactive` | `FM_NON_INTERACTIVE` | Skips the prompts. |
-| `--username` | `FM_USERNAME` | User to create/configure when run as root. |
-| `--password` | `FM_PASSWORD` | Password for that created user. |
-| `--branch` | `FM_BRANCH` | Installs from that branch, implies `--dev`. |
-| `--dev` | `FM_DEV` | Pins to `develop`. |
-
-Use the environment variables in a provisioning tool instead of command-line flags; `--help` on the script prints the full list.
 
 ## If something goes wrong [#if-something-goes-wrong]
 
@@ -3415,7 +3394,7 @@ Run them in this order, every time. After all three, the installed CLI, the shar
 ## Before you start [#before-you-start]
 
 - Crossing more than one version (say, skipping a few releases)? Read [Migration history](/lookup/migration-history) first. It lists what each version actually changed, including at least one case where an old install silently lost data (TLS configuration written where nothing read it) until the next migration ran.
-- Running a dev build, installed with `--branch` or `--dev`? It is already ahead of the latest release on PyPI, so `fmx self upgrade` reports it up to date and leaves it alone. Re-run the install command instead to move it.
+- Running a dev build, installed with `--branch` or `--dev`? It is already ahead of the latest release on PyPI, so `fmx self upgrade` reports it up to date and leaves it alone. Re-run the install command instead to move it ([The install script](/lookup/installer)).
 - Coming from older than v0.19.0? `fmx migrate` only reaches back that far; it refuses and names the required path (v0.19.0, then v1.0.0).
 - `fm_config.toml` already claims v1.0.0.dev0 or later, but the compose file still names the pre-rename `global-db` service? `fmx services migrate` runs anyway, after warning: "The ledger says vX.Y.Z, but the compose file still has 'global-db', not 'mariadb': migrating anyway to cut this install over." The stamp this rescues is one a 1.0 dev build wrote about itself, so an ordinary upgrade from 0.20 never sees that warning. The same check runs under `--dry-run`, so the plan prints instead of `already at vX.Y.Z`.
 
@@ -3461,7 +3440,7 @@ Nothing is deleted as a side effect of any of this; trimming old backup sessions
 
 Source: `docs/troubleshoot.mdx`
 
-Start from what you see, not from a job you wanted to do. Each entry names a symptom, a command that confirms it, and the fix: either here in full, or one link to the page that owns it.
+Start from what you see, not from a job you wanted to do.
 
 ## The site is unreachable [#the-site-is-unreachable]
 
@@ -3722,7 +3701,7 @@ They combine freely, and all four combinations are useful:
 | **`mount`** | The daily development loop: edit code, see it live | Simple production: editable code, production web server |
 | **`image`** | Testing a release image locally | Immutable production: deploys, rollbacks, rolling swaps |
 
-Most other questions about a bench, can you edit code in place, does a change need a rebuild, how does a restart behave, come down to these two axes. Everything past this page assumes you already know which of the four quadrants a bench sits in.
+Most other questions about a bench, can you edit code in place, does a change need a rebuild, how does a restart behave, come down to these two axes.
 
 ## What is shared and what is not [#what-is-shared-and-what-is-not]
 
@@ -4420,7 +4399,7 @@ The commands: rolling back code, code and database together, or finishing/dismis
 
 Source: `docs/lookup/index.mdx`
 
-Lookup, not learning. These pages are written to be searched and deep-linked rather than read front to back. For the mental model start at [How fmx works](/understand); for jobs to do see [Guides](/tasks).
+For the mental model start at [How fmx works](/understand); for jobs to do see [Guides](/tasks).
 
 
 **Commands** (/lookup/commands)
@@ -9798,6 +9777,53 @@ Detecting one flips fmx to `--non-interactive` and plain `--progress` automatica
 | `DOCKER_CONFIG` | Registry config directory `docker login` wrote to (default `~/.docker`); read to check whether a push or pull target is already authenticated |
 | `TMPDIR` | Where `fmx bake` stages its multi-GB build context; unset, bake uses `~/frappe/cache/bake` instead of the system default, since `/tmp` is often a small RAM-backed tmpfs |
 | `UV_TOOL_DIR` | Where `fmx self upgrade` looks to recognize a `uv tool install`; only matters with a nonstandard uv tool directory |
+
+---
+
+# The install script
+
+Source: `docs/lookup/installer.mdx`
+
+```bash
+curl -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash
+```
+
+One copy of the script, served by this site. It installs fmx and everything under it: Docker, Docker Compose, uv and the CLI, which is what separates it from [installing with uv, pipx or pip](/tasks/installing-fmx-with-uv-pipx-or-pip), where those are already yours. It also installs the old `fm` name, which still works but prints a deprecation warning and will be withdrawn in a later release.
+
+Options go after `bash -s --`:
+
+```bash
+curl -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash -s -- --non-interactive
+```
+
+## Options [#options]
+
+| Flag | Environment | What it does |
+| --- | --- | --- |
+| `--non-interactive` | `FM_NON_INTERACTIVE` | Skips every prompt, taking provided or default values. Implied when stdin is not a terminal, so a plain `curl \| bash` is already non-interactive. |
+| `--username NAME` | `FM_USERNAME` | User to create or configure. Root only; default `frappe`. |
+| `--password PASS` | `FM_PASSWORD` | Password for that created user. Root only; alias `--pass`. |
+| `--dev` | `FM_DEV` | Installs from the `develop` branch instead of PyPI. Re-running with it replaces an existing stable install. |
+| `--branch NAME` | `FM_BRANCH` | Installs from that git branch; implies `--dev`. |
+| `--force` | `FM_FORCE` | Reinstalls every component regardless of what is already present. |
+| `--help` | | Prints the script's own reference. |
+
+In a provisioning tool, prefer the environment variables over flags; both reach the same switches.
+
+## Root or not [#root-or-not]
+
+Run **as root** on a fresh server, the script does the whole setup: creates the `--username` user to own the benches, puts it in the `sudo` and `docker` groups, and installs everything so that user can run `fmx` without root. This is the path the [server tutorial](/start/deploy-to-a-server) takes.
+
+Run **as yourself**, it configures the account you are in and never touches other users. The `--username`/`--password` pair is refused outside root, since there is nothing to create.
+
+## Dev builds and upgrades [#dev-builds-and-upgrades]
+
+A `--dev` or `--branch` install is ahead of the release on PyPI, so [`fmx self upgrade`](/lookup/commands/self) reports it up to date and leaves it alone rather than downgrade the CLI under benches a newer fmx wrote. To move a dev build, re-run the install command.
+
+## See also [#see-also]
+
+- [Install fmx](/start/install-fmx): the tutorial that runs this script and verifies the result
+- [Installing fmx with uv, pipx or pip](/tasks/installing-fmx-with-uv-pipx-or-pip): when Docker, Git and Python are already on the machine
 
 ---
 

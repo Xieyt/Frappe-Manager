@@ -1,6 +1,6 @@
 # When something is broken (/troubleshoot)
 
-Start from what you see, not from a job you wanted to do. Each entry names a symptom, a command that confirms it, and the fix: either here in full, or one link to the page that owns it.
+Start from what you see, not from a job you wanted to do.
 
 ## The site is unreachable [#the-site-is-unreachable]
 

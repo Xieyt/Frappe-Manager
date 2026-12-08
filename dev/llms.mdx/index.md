@@ -43,11 +43,11 @@ Both need Docker already present; [Installing fmx with uv, pipx or pip](/tasks/i
 
 <Cards>
 <Card title="Install fmx and create your first bench" href="/start">
-Tutorials: nothing assumed, one path, no decisions. Start to finish in two short pages.
+From a bare machine to the Frappe desk in your browser, in two short pages.
 </Card>
 
 <Card title="Do one specific thing" href="/tasks">
-Add an app, issue a certificate, roll back a release: written for someone who already has a bench running.
+Add an app, issue a certificate, roll back a release, on a bench you already have.
 </Card>
 
 <Card title="Something is broken" href="/troubleshoot">
@@ -59,6 +59,6 @@ The model behind the commands: runtimes, environments, what a bench actually is.
 </Card>
 
 <Card title="Look up a command or a config key" href="/lookup">
-Every flag, every config key, every default, in one scannable place.
+Every flag, every config key, every default.
 </Card>
 </Cards>

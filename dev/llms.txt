@@ -8,7 +8,7 @@
 
 ## Getting started
 
-- [Getting started](https://opensource.rtcamp.com/Frappe-Manager/start/): Three tutorials, in order: install fmx, run a bench on your machine, then put one on a server.
+- [Getting started](https://opensource.rtcamp.com/Frappe-Manager/start/): Install fmx, run a bench on your machine, then put one on a server with a real domain and HTTPS.
 - [Installing fmx](https://opensource.rtcamp.com/Frappe-Manager/start/install-fmx/): One command installs fmx, and Docker with it if you don't already have it.
 - [Your first bench](https://opensource.rtcamp.com/Frappe-Manager/start/first-bench/): Creating a Frappe bench and opening it, from nothing to a logged-in desk.
 - [Deploying your first bench to a server](https://opensource.rtcamp.com/Frappe-Manager/start/deploy-to-a-server/): One domain, served over HTTPS by a bench on a server you control, verified end to end.
@@ -51,26 +51,26 @@
 
 ## When something is broken
 
-- [When something is broken](https://opensource.rtcamp.com/Frappe-Manager/troubleshoot/): Start from what you see, not from a job you wanted to do. Confirm the diagnosis, then run the fix or follow the link that has it.
+- [When something is broken](https://opensource.rtcamp.com/Frappe-Manager/troubleshoot/): Symptoms when a bench, certificate, proxy or deploy misbehaves: the command that confirms each diagnosis, and the fix.
 
 ## How fmx works
 
 - [How fmx works](https://opensource.rtcamp.com/Frappe-Manager/understand/): A bench is a set of containers, not a single website, and two independent choices decide how each one behaves.
 - [Runtimes: mount vs image](https://opensource.rtcamp.com/Frappe-Manager/understand/runtimes/): Runtime decides where a bench's code lives, and the choice is locked in at create time with no command to change it later.
 - [Environments: dev vs prod](https://opensource.rtcamp.com/Frappe-Manager/understand/environments/): Environment decides how the web process runs, and bundles a few defaults, restart policy and developer mode, that follow from that choice.
-- [How the pieces fit together](https://opensource.rtcamp.com/Frappe-Manager/understand/architecture/): The two tiers of containers fmx runs, and the one diagram that explains why a request, a database, and a running bench all look the way they do.
+- [How the pieces fit together](https://opensource.rtcamp.com/Frappe-Manager/understand/architecture/): The two tiers of containers fmx runs, and why a request, a database, and a running bench all look the way they do.
 - [Upgrades and migrations](https://opensource.rtcamp.com/Frappe-Manager/understand/upgrades-and-migrations/): Why updating the fmx CLI doesn't update what it manages, why one tier must move before the other, and why a lock exists to keep two fmx processes from colliding.
 - [The request path](https://opensource.rtcamp.com/Frappe-Manager/understand/request-path/): Why a request crosses two nginx hops before it reaches your code, and what each hop has to restore for the other side to trust it.
 - [Web serving and concurrency](https://opensource.rtcamp.com/Frappe-Manager/understand/web-serving/): Which process answers a request, and how many it can answer at once, both follow from the bench's environment.
 - [Background jobs and workers](https://opensource.rtcamp.com/Frappe-Manager/understand/background-jobs/): Why slow work runs in its own container instead of blocking a web request, and what keeps a queued job safe when a bench stops.
 - [Draining and pausing jobs](https://opensource.rtcamp.com/Frappe-Manager/understand/draining-and-pausing-jobs/): What fmx does with a job a worker is in the middle of running when you stop, restart, update or deploy a bench.
 - [How a bake works](https://opensource.rtcamp.com/Frappe-Manager/understand/bake-pipeline/): Why fmx bake builds two images instead of one, why it never touches a running bench, and why the code it bakes isn't always the code sitting in your workspace.
-- [How a switch works](https://opensource.rtcamp.com/Frappe-Manager/understand/deploy-pipeline/): Forward deploys and rollbacks run the same pipeline, pointed at different images, and a maintenance window exists to protect exactly two things from running out of order.
+- [How a switch works](https://opensource.rtcamp.com/Frappe-Manager/understand/deploy-pipeline/): Forward deploys and rollbacks are one pipeline pointed at different images; a maintenance window protects exactly two steps.
 - [What 'parked' means, and rolling back](https://opensource.rtcamp.com/Frappe-Manager/understand/rollback-and-parking/): Why a failed migrate can't simply be undone the way an earlier failure can, and why rolling back is riskier than it looks once a migrate is involved.
 
 ## Reference
 
-- [Reference](https://opensource.rtcamp.com/Frappe-Manager/lookup/): Lookup, not learning. Every fact fmx's behavior depends on, searched and deep-linked rather than read front to back.
+- [Reference](https://opensource.rtcamp.com/Frappe-Manager/lookup/): Every fact fmx's behavior depends on: files on disk, locks, logs, migrations, configuration keys, and the containers it runs.
 - [Commands](https://opensource.rtcamp.com/Frappe-Manager/lookup/commands/): Every fmx command has a page here: arguments, options and worked examples.
 - [fmx create](https://opensource.rtcamp.com/Frappe-Manager/lookup/commands/create/): Create a new bench, or add a site to one that already exists.
 - [fmx start](https://opensource.rtcamp.com/Frappe-Manager/lookup/commands/start/): Start what is stopped, from the files as they are, and nothing else.
@@ -103,10 +103,11 @@
 - [Configuration files](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/): Frappe Manager stores settings in TOML configuration files at two scopes.
 - [Global configuration](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/global/): Settings in ~/frappe/fm_config.toml apply to all benches and fmx operations.
 - [Bench identity, sites and lifecycle](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/bench-basics/): Settings in ~/frappe/sites/<benchname>/bench_config.toml apply to a single bench.
-- [Auth and SSL](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/security/): Continuing ~/frappe/sites/<benchname>/bench_config.toml: the [auth] table that guards a bench's web and admin-tools surfaces, and the [[ssl.certificates]] / [ssl.dns_providers] tables behind fmx ssl.
-- [Runtime, deploy and backing services](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/deploy/): Continuing ~/frappe/sites/<benchname>/bench_config.toml: runtime, the image references, the [build]/[switch] pipeline tables, worker and job care, and the per-site database/redis/apps backing a bench.
-- [Deploy history and other bench settings](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/state/): Continuing ~/frappe/sites/<benchname>/bench_config.toml: the deploy-history ledger fmx writes itself, per-bench pruning, the schema version, and NewRelic telemetry.
-- [Environment variables](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/environment/): fmx also reads a handful of environment variables: some locate fmx itself, others override a config value for one run without editing the file.
+- [Auth and SSL](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/security/): bench_config.toml: the [auth] table guarding a bench's web and admin-tools surfaces, and the ssl tables behind fmx ssl.
+- [Runtime, deploy and backing services](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/deploy/): bench_config.toml: runtime, image references, the [build]/[switch] tables, worker care, and per-site database/redis/apps.
+- [Deploy history and other bench settings](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/state/): bench_config.toml: the deploy-history ledger fmx writes itself, per-bench pruning, the schema version, and NewRelic telemetry.
+- [Environment variables](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/environment/): fmx reads a handful of environment variables: some locate fmx itself, others override a config value for one run without editing the file.
+- [The install script](https://opensource.rtcamp.com/Frappe-Manager/lookup/installer/): What curl | bash actually runs: every option, its environment variable, and what the script does as root versus as a user.
 - [Workspace layout](https://opensource.rtcamp.com/Frappe-Manager/lookup/workspace/): Every file fmx owns on disk under ~/frappe/, which are yours to edit, and which it rewrites under you.
 - [Docker networks, volumes and compose files](https://opensource.rtcamp.com/Frappe-Manager/lookup/docker/): The Docker objects fmx creates, who may reach whom, and where the state lives.
 - [Services](https://opensource.rtcamp.com/Frappe-Manager/lookup/services/): The containers fmx runs: shared once per machine, and one stack per bench.
@@ -121,7 +122,7 @@
 - [Driving fmx from a script or an agent](https://opensource.rtcamp.com/Frappe-Manager/lookup/scripting/): How a program discovers what fmx can do, reads a command's answer, and tells success from failure.
 - [Managing Frappe benches with fmx](https://opensource.rtcamp.com/Frappe-Manager/lookup/agent-skill/): Drives the fmx CLI (Frappe Manager), which manages Frappe benches as Docker containers. Covers the address grammar, the JSON envelope, dry runs, exit codes, and running Python or shell inside a bench. Use when a task mentions fmx, a Frappe bench or site, or asks to create, inspect, deploy, restart, back up, migrate or debug one, or to read a bench's data.
 - [Certificate files and credential security](https://opensource.rtcamp.com/Frappe-Manager/lookup/ssl-certificate-files/): Where every certificate, key and DNS credential actually lives on disk, and what protects them.
-- [Quick answers](https://opensource.rtcamp.com/Frappe-Manager/lookup/faq/): Short answers that span more than one page, so no single guide owns them. Something actually broken? See Troubleshooting instead.
+- [Quick answers](https://opensource.rtcamp.com/Frappe-Manager/lookup/faq/): Quick answers about ports, data locations, versions and what fmx does and doesn't manage. Something actually broken? See Troubleshooting.
 
 ## Changelog
 

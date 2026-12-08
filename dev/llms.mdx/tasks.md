@@ -1,6 +1,6 @@
 # Guides (/tasks)
 
-One page per job. Every one opens with the command and how to tell it worked.
+One page per job.
 
 ## On your machine [#on-your-machine]
 

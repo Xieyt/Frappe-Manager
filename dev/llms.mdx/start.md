@@ -1,6 +1,6 @@
 # Getting started (/start)
 
-Three tutorials, in order: install fmx, run a bench on your machine, then put one on a server. Each assumes nothing but the one before it, and each is one path with no decisions to make along the way.
+Install fmx, run a bench on your machine, then put one on a server.
 
 <Cards>
 <Card title="Installing fmx" href="/start/install-fmx">
