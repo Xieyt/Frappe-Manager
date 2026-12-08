@@ -4,7 +4,7 @@ Install fmx, run a bench on your machine, then put one on a server.
 
 <Cards>
 <Card title="Installing fmx" href="/start/install-fmx">
-One command, on Ubuntu, macOS or WSL 2. Installs Docker too, if you don't already have it.
+One command, on Ubuntu, macOS or WSL 2. Add `--with-docker` if you don't already have it.
 </Card>
 
 <Card title="Your first bench" href="/start/first-bench">

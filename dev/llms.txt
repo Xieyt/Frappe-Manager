@@ -9,7 +9,7 @@
 ## Getting started
 
 - [Getting started](https://opensource.rtcamp.com/Frappe-Manager/start/): Install fmx, run a bench on your machine, then put one on a server with a real domain and HTTPS.
-- [Installing fmx](https://opensource.rtcamp.com/Frappe-Manager/start/install-fmx/): One command installs fmx, and Docker with it if you don't already have it.
+- [Installing fmx](https://opensource.rtcamp.com/Frappe-Manager/start/install-fmx/): One command installs fmx; add Docker to it with one flag if you don't already have it.
 - [Your first bench](https://opensource.rtcamp.com/Frappe-Manager/start/first-bench/): Creating a Frappe bench and opening it, from nothing to a logged-in desk.
 - [Deploying your first bench to a server](https://opensource.rtcamp.com/Frappe-Manager/start/deploy-to-a-server/): One domain, served over HTTPS by a bench on a server you control, verified end to end.
 

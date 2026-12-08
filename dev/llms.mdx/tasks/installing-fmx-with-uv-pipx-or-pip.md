@@ -12,7 +12,7 @@ pipx install --python 3.14 frappe-manager
 pip install frappe-manager
 ```
 
-Any of these puts `fmx` on your `PATH`. Use these instead of [the install script](/lookup/installer) when Docker, Git and a Python 3.13/3.14 interpreter are already on the machine; the script's job is setting those up too.
+Any of these puts `fmx` on your `PATH`. Use these instead of [the install script](/lookup/installer) when Docker, Git and a Python 3.13/3.14 interpreter are already on the machine; the script's job is setting those up too, when asked (Docker only with `--with-docker`).
 
 ## How to tell it worked [#how-to-tell-it-worked]
 
@@ -105,7 +105,7 @@ pipx install --python 3.14 \
 
 <Tab value="script">
 ```bash
-curl -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash -s -- --branch develop
+curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash -s -- --branch develop
 ```
 
 `--branch NAME` installs from that branch and implies `--dev`; `--dev` alone is the same thing pinned to `develop`. Re-running replaces an existing stable install. Full option reference: [The install script](/lookup/installer).

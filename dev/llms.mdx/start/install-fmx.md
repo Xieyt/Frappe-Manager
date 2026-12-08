@@ -1,6 +1,6 @@
 # Installing fmx (/start/install-fmx)
 
-By the end of this page, `fmx` is on your `PATH` and `fmx --version` prints a version number. The same command also installs Docker if your machine doesn't already have it, so there is nothing else to set up first.
+By the end of this page, `fmx` is on your `PATH` and `fmx --version` prints a version number.
 
 Ports 80 and 443 need to be free: fmx's shared proxy binds both.
 
@@ -11,12 +11,16 @@ Ports 80 and 443 need to be free: fmx's shared proxy binds both.
 On Ubuntu or macOS:
 
 ```bash
-curl -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash
+curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash
 ```
 
 On Windows, run this same command inside a WSL 2 distro.
 
-This installs Docker, `uv` and `fmx`, and configures your user to reach the Docker socket.
+This installs `uv` and `fmx`. It does **not** install Docker: if the machine has none, it prints the options (Docker Desktop, OrbStack, Colima on macOS; Docker Engine on Ubuntu) and stops short of installing one. Already have Docker running? The script only checks it is reachable. Want the script to install Docker Desktop/Engine for you:
+
+```bash
+curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash -s -- --with-docker
+```
 
 Already have `uv`? This installs fmx on its own, leaving Docker to you:
 
@@ -40,7 +44,7 @@ Success looks like a version number, for example `1.0.0`. If it says `command no
 </Step>
 </Steps>
 
-Every option the script takes (unattended runs, the user it creates as root, dev builds): [The install script](/lookup/installer). Installing with `uv`, `pipx` or `pip` instead, a development branch, or shell completion: [Installing fmx with uv, pipx or pip](/tasks/installing-fmx-with-uv-pipx-or-pip). The WSL 2 specifics for Windows (keeping `~/frappe` off `/mnt/c`, the Windows 10 hosts-file entry): [Running fmx on Windows](/tasks/run-fmx-on-windows). Keeping an install current: [Upgrading fmx](/tasks/upgrade-fmx).
+Every option the script takes (`--with-docker`, unattended runs, the user it creates as root, `--ssh-key-from-github`, dev builds): [The install script](/lookup/installer). Installing with `uv`, `pipx` or `pip` instead, a development branch, or shell completion: [Installing fmx with uv, pipx or pip](/tasks/installing-fmx-with-uv-pipx-or-pip). The WSL 2 specifics for Windows (keeping `~/frappe` off `/mnt/c`, the Windows 10 hosts-file entry): [Running fmx on Windows](/tasks/run-fmx-on-windows). Keeping an install current: [Upgrading fmx](/tasks/upgrade-fmx).
 
 ## Next [#next]
 

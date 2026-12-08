@@ -3,7 +3,7 @@
 fmx runs on Windows through WSL 2. Install it inside the WSL distro exactly as you would on Linux:
 
 ```bash
-curl -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash
+curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash
 ```
 
 Or, with `uv` already in the distro:
