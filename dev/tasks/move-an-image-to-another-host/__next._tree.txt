@@ -1,6 +1,6 @@
 :HL["/Frappe-Manager/dev/_next/static/chunks/35w28dc8qn7_1.css","style"]
-:HL["/Frappe-Manager/dev/_next/static/chunks/0jv6ewh3rpk0g.css","style"]
+:HL["/Frappe-Manager/dev/_next/static/chunks/09olhdqc0qzx1.css","style"]
 :HL["/Frappe-Manager/dev/_next/static/media/07c7676b89ed2778-s.p.2bn3s6zvc0dyp.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":{"n":"slug","t":"oc","k":"tasks/move-an-image-to-another-host","s":["api","deploy","llms-full.txt","llms.mdx","llms.txt","og","variants"]},"h":64,"c":"$Q2"}]]
-0:{"b":"VuxLE4oJjLpo0CcwRP-wO","t":{"t":{"s":"","h":16,"c":"$Q1"}}}
+0:{"b":"ukTprXBbm-WwyUaFntEwD","t":{"t":{"s":"","h":16,"c":"$Q1"}}}
