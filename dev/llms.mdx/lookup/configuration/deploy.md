@@ -1,6 +1,6 @@
 # Runtime, deploy and backing services (/lookup/configuration/deploy)
 
-Continuing `~/frappe/sites/<benchname>/bench_config.toml`: `runtime`, the image references, the `[build]`/`[switch]` pipeline tables, worker and job care, and the per-site database/redis/apps backing a bench.
+Continuing `~/frappe/benches/<benchname>/bench_config.toml`: `runtime`, the image references, the `[build]`/`[switch]` pipeline tables, worker and job care, and the per-site database/redis/apps backing a bench.
 
 ### `runtime` [#runtime]
 

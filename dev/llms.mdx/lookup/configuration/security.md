@@ -1,6 +1,6 @@
 # Auth and SSL (/lookup/configuration/security)
 
-Continuing `~/frappe/sites/<benchname>/bench_config.toml`: the `[auth]` table that guards a bench's web and admin-tools surfaces, and the `[[ssl.certificates]]` / `[ssl.dns_providers]` tables behind `fmx ssl`.
+Continuing `~/frappe/benches/<benchname>/bench_config.toml`: the `[auth]` table that guards a bench's web and admin-tools surfaces, and the `[[ssl.certificates]]` / `[ssl.dns_providers]` tables behind `fmx ssl`.
 
 ### `[auth]` [#auth]
 
@@ -103,7 +103,7 @@ A site with no route carries no `location ^~ /adminer/` in its server block at a
 The password is stored unencrypted in the TOML file, and basic auth sends it base64-encoded on every request. Restrict file permissions and only enable a surface on a bench with TLS:
 
 ```bash
-chmod 600 ~/frappe/sites/<benchname>/bench_config.toml
+chmod 600 ~/frappe/benches/<benchname>/bench_config.toml
 ```
 </Callout>
 

@@ -102,7 +102,7 @@
 - [fmx self](https://opensource.rtcamp.com/Frappe-Manager/lookup/commands/self/): Manage the fmx installation itself: upgrade it, pull images, stop everything, print its agent skill, uninstall.
 - [Configuration files](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/): Frappe Manager stores settings in TOML configuration files at two scopes.
 - [Global configuration](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/global/): Settings in ~/frappe/fm_config.toml apply to all benches and fmx operations.
-- [Bench identity, sites and lifecycle](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/bench-basics/): Settings in ~/frappe/sites/<benchname>/bench_config.toml apply to a single bench.
+- [Bench identity, sites and lifecycle](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/bench-basics/): Settings in ~/frappe/benches/<benchname>/bench_config.toml apply to a single bench.
 - [Auth and SSL](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/security/): bench_config.toml: the [auth] table guarding a bench's web and admin-tools surfaces, and the ssl tables behind fmx ssl.
 - [Runtime, deploy and backing services](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/deploy/): bench_config.toml: runtime, image references, the [build]/[switch] tables, worker care, and per-site database/redis/apps.
 - [Deploy history and other bench settings](https://opensource.rtcamp.com/Frappe-Manager/lookup/configuration/state/): bench_config.toml: the deploy-history ledger fmx writes itself, per-bench pruning, the schema version, and NewRelic telemetry.

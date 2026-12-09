@@ -1,6 +1,6 @@
 # Bench identity, sites and lifecycle (/lookup/configuration/bench-basics)
 
-Settings in `~/frappe/sites/<benchname>/bench_config.toml` apply to a single bench. This page covers its identity, lifecycle and the sites it serves, plus the inputs read only at creation time.
+Settings in `~/frappe/benches/<benchname>/bench_config.toml` apply to a single bench. This page covers its identity, lifecycle and the sites it serves, plus the inputs read only at creation time.
 
 ### `name` [#name]
 
@@ -15,7 +15,7 @@ name = "mybench.localhost"
 <Callout type="info" title="Immutable after creation">
 Cannot be changed after creation (requires bench recreation). This value determines:
 
-- Bench directory name: `~/frappe/sites/mybench.localhost/`
+- Bench directory name: `~/frappe/benches/mybench.localhost/`
 - Container prefix: `fm__mybench_localhost__*`
 - Default URL: `http://mybench.localhost`
 </Callout>

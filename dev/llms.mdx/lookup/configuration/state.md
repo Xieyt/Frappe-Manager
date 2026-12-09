@@ -1,6 +1,6 @@
 # Deploy history and other bench settings (/lookup/configuration/state)
 
-Continuing `~/frappe/sites/<benchname>/bench_config.toml`: the deploy-history ledger fmx writes itself, per-bench pruning, the schema version, and NewRelic telemetry.
+Continuing `~/frappe/benches/<benchname>/bench_config.toml`: the deploy-history ledger fmx writes itself, per-bench pruning, the schema version, and NewRelic telemetry.
 
 ### `[deployments]` [#deployments]
 
@@ -42,7 +42,7 @@ app_image = "local/mybench:20260728103100-abc123"
 nginx_image = "local/mybench-nginx:20260728103100-abc123"
 deployed_at = "2026-07-28T10:31:02"
 migrate_status = "migrated"      # migrated | skipped | failed | rollback
-backups = { "mybench.localhost" = "/home/user/frappe/sites/mybench/..." }  # pre-migrate DB dump, used by `fmx switch --previous --restore-db`
+backups = { "mybench.localhost" = "/home/user/frappe/benches/mybench/..." }  # pre-migrate DB dump, used by `fmx switch --previous --restore-db`
 ```
 
 `fmx prune` trims old history rows and their dumps/images, keeping the newest `keep_releases` (current + previous are always safe).
@@ -90,7 +90,7 @@ from_image = "local/mybench:20260721091500-def456"
 started_at = "2026-07-28T10:31:05Z"
 phase = "migrate"
 all_sites = false
-backup_dir = "/home/user/frappe/sites/mybench/backups/deploy-20260728103100"
+backup_dir = "/home/user/frappe/benches/mybench/backups/deploy-20260728103100"
 
 [deployments.in_progress.sites."mybench.localhost"]
 status = "started"

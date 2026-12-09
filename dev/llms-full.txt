@@ -1890,7 +1890,7 @@ Frappe writes the dump to the site's own private directory. `fmx shell` runs the
 
 ```
 container: /workspace/frappe-bench/sites/mybench.localhost/private/backups/
-host:      ~/frappe/sites/mybench/workspace/frappe-bench/sites/mybench.localhost/private/backups/
+host:      ~/frappe/benches/mybench/workspace/frappe-bench/sites/mybench.localhost/private/backups/
 ```
 
 Copying a file into that host directory makes it appear inside the container at the same path, which is how you bring a dump in from somewhere else.
@@ -3437,7 +3437,7 @@ Nothing is deleted as a side effect of any of this; trimming old backup sessions
 
 ## What each command actually touches [#what-each-command-actually-touches]
 
-`fmx self upgrade` only replaces the CLI binary. `fmx services migrate` brings the shared MariaDB and nginx-proxy plus `fm_config.toml` up to the new schema. `fmx migrate all` then brings every bench's own config up to match. See [Migrations](/lookup/migrations) for how versions are selected and applied, and [Migration history](/lookup/migration-history) for what shipped in each one.
+`fmx self upgrade` only replaces the CLI binary. `fmx services migrate` brings the shared MariaDB and nginx-proxy plus `fm_config.toml` up to the new schema, and also moves every bench from `~/frappe/sites` to `~/frappe/benches`. The old folder is gone afterwards, with no symlink left behind: anything that names `~/frappe/sites` directly (a cron entry, a logrotate file, a backup script) needs editing by hand. fmx itself keeps reading the old folder until you run this, so the move happens only when you choose to upgrade. `fmx migrate all` then brings every bench's own config up to match. See [Migrations](/lookup/migrations) for how versions are selected and applied, and [Migration history](/lookup/migration-history) for what shipped in each one.
 
 ---
 
@@ -3556,6 +3556,7 @@ A crashed worker used to cause this with no job running at all: its last registr
 | "Run: `fmx migrate <bench>`" | That bench is behind the CLI you have installed. | `fmx migrate <bench>` |
 | A migration refuses, naming `[schema]` as unknown | A missing or unparseable `[schema].version` in `bench_config.toml` reads as version `0.0.0`; fmx will not guess rather than risk re-running migrations against a state that may already be current. | If you know the real version (for example, a bench restored from a partial backup), write it into `bench_config.toml` by hand and re-run. |
 | "Cannot migrate from v0.18.0. Minimum supported version is v0.19.0." | Migrations only reach back to v0.19.0; anything older needs the path the message prints. | No single command does this today: install each intermediate fmx version in turn (starting at v0.19.0) and run `fmx services migrate` / `fmx migrate all` at each stop before moving to the next. See [Migrations](/lookup/migrations#minimum-supported-version). |
+| "Bench not found at `~/frappe/sites/...`" after upgrading | 1.0.0 moved benches to `~/frappe/benches`; something still names the old folder | Look under `~/frappe/benches`; `fmx list` always shows the real set |
 
 **[Warning] Two gaps in the current docs**
 
@@ -3566,7 +3567,7 @@ Neither of the last two rows has a fully documented recovery path today: nothing
 
 **Symptom:** `fmx migrate` or `fmx services migrate` exits non-zero, or a kill left a bench stuck mid-migration.
 
-**Confirm:** `fmx migrate <bench> --dry-run` shows what is still pending; the backup timestamps under `~/frappe/sites/<bench>/backups/migrations/` show what fmx already saved before touching anything.
+**Confirm:** `fmx migrate <bench> --dry-run` shows what is still pending; the backup timestamps under `~/frappe/benches/<bench>/backups/migrations/` show what fmx already saved before touching anything.
 
 **Fix:** the default `--on-failure=prompt` already asks whether to roll the bench back or leave it for a manual fix and retry; `--on-failure=rollback` answers that unattended, and `--on-failure=archive` (with `all`) sets failed benches aside while keeping the rest migrated. Restoring a saved dump by hand, and what to do when the backup itself is what failed, are covered in full at [Restoring a migration backup by hand](/lookup/backups#restoring-a-migration-backup-by-hand) and [When migration backups misbehave](/lookup/backups#when-migration-backups-misbehave). The decision tree behind `--on-failure` is explained at [Migrations](/lookup/migrations#on-failure).
 
@@ -3664,8 +3665,8 @@ See [Process locks](/lookup/locks) for which commands take which lock, and why o
 |---|---|
 | A command itself failed or did not do what you expected | `~/frappe/logs/fm.log`, filtered to that run: `grep 'corr=<id>' ~/frappe/logs/fm.log` (the id is printed in the error) |
 | A child process fmx ran (docker, acme.sh, git, bench) failed inside a command | The same file, filtered by its `cmd=<id>` tag instead |
-| The site is slow or erroring for visitors | The bench's own nginx access log, `~/frappe/sites/<bench>/configs/nginx/logs/access.log` (JSON, one line per request) |
-| A background job or the scheduler is not running | `~/frappe/sites/<bench>/workspace/frappe-bench/logs/worker.error.log` / `schedule.error.log` |
+| The site is slow or erroring for visitors | The bench's own nginx access log, `~/frappe/benches/<bench>/configs/nginx/logs/access.log` (JSON, one line per request) |
+| A background job or the scheduler is not running | `~/frappe/benches/<bench>/workspace/frappe-bench/logs/worker.error.log` / `schedule.error.log` |
 | A container exited or will not start | `fmx logs <bench> --service <service> -f` |
 | The shared MariaDB, Postgres, or the global nginx proxy is misbehaving | `docker logs fm_mariadb` / `fm_postgres` / `fm_nginx-proxy` (Postgres has no log file at all, only container stdout) |
 | You need everything one `fmx` run printed, to attach to a bug report | `fmx -vv <command>`, then the matching `corr=` lines in `fm.log` |
@@ -8246,7 +8247,7 @@ Source: `docs/lookup/configuration/index.mdx`
 Frappe Manager stores settings in TOML configuration files at two scopes:
 
 - **Global**: `~/frappe/fm_config.toml`, machine-wide settings (ngrok tokens, DNS credentials, logging)
-- **Per-bench**: `~/frappe/sites/<benchname>/bench_config.toml`, bench-specific settings (environment, SSL, upload limits)
+- **Per-bench**: `~/frappe/benches/<benchname>/bench_config.toml`, bench-specific settings (environment, SSL, upload limits)
 
 Changes take effect on next `fmx start` or service restart.
 
@@ -8587,7 +8588,7 @@ version = "1.0.0"
 
 Source: `docs/lookup/configuration/bench-basics.mdx`
 
-Settings in `~/frappe/sites/<benchname>/bench_config.toml` apply to a single bench. This page covers its identity, lifecycle and the sites it serves, plus the inputs read only at creation time.
+Settings in `~/frappe/benches/<benchname>/bench_config.toml` apply to a single bench. This page covers its identity, lifecycle and the sites it serves, plus the inputs read only at creation time.
 
 ### `name` [#name]
 
@@ -8603,7 +8604,7 @@ name = "mybench.localhost"
 
 Cannot be changed after creation (requires bench recreation). This value determines:
 
-- Bench directory name: `~/frappe/sites/mybench.localhost/`
+- Bench directory name: `~/frappe/benches/mybench.localhost/`
 - Container prefix: `fm__mybench_localhost__*`
 - Default URL: `http://mybench.localhost`
 
@@ -8946,7 +8947,7 @@ node_version = "20"
 
 Source: `docs/lookup/configuration/security.mdx`
 
-Continuing `~/frappe/sites/<benchname>/bench_config.toml`: the `[auth]` table that guards a bench's web and admin-tools surfaces, and the `[[ssl.certificates]]` / `[ssl.dns_providers]` tables behind `fmx ssl`.
+Continuing `~/frappe/benches/<benchname>/bench_config.toml`: the `[auth]` table that guards a bench's web and admin-tools surfaces, and the `[[ssl.certificates]]` / `[ssl.dns_providers]` tables behind `fmx ssl`.
 
 ### `[auth]` [#auth]
 
@@ -9051,7 +9052,7 @@ A site with no route carries no `location ^~ /adminer/` in its server block at a
 The password is stored unencrypted in the TOML file, and basic auth sends it base64-encoded on every request. Restrict file permissions and only enable a surface on a bench with TLS:
 
 ```bash
-chmod 600 ~/frappe/sites/<benchname>/bench_config.toml
+chmod 600 ~/frappe/benches/<benchname>/bench_config.toml
 ```
 
 
@@ -9214,7 +9215,7 @@ A named label is never quietly substituted. If a certificate sets `dns_provider 
 
 Source: `docs/lookup/configuration/deploy.mdx`
 
-Continuing `~/frappe/sites/<benchname>/bench_config.toml`: `runtime`, the image references, the `[build]`/`[switch]` pipeline tables, worker and job care, and the per-site database/redis/apps backing a bench.
+Continuing `~/frappe/benches/<benchname>/bench_config.toml`: `runtime`, the image references, the `[build]`/`[switch]` pipeline tables, worker and job care, and the per-site database/redis/apps backing a bench.
 
 ### `runtime` [#runtime]
 
@@ -9495,7 +9496,7 @@ Frappe is installed first whether or not it appears here.
 
 Source: `docs/lookup/configuration/state.mdx`
 
-Continuing `~/frappe/sites/<benchname>/bench_config.toml`: the deploy-history ledger fmx writes itself, per-bench pruning, the schema version, and NewRelic telemetry.
+Continuing `~/frappe/benches/<benchname>/bench_config.toml`: the deploy-history ledger fmx writes itself, per-bench pruning, the schema version, and NewRelic telemetry.
 
 ### `[deployments]` [#deployments]
 
@@ -9537,7 +9538,7 @@ app_image = "local/mybench:20260728103100-abc123"
 nginx_image = "local/mybench-nginx:20260728103100-abc123"
 deployed_at = "2026-07-28T10:31:02"
 migrate_status = "migrated"      # migrated | skipped | failed | rollback
-backups = { "mybench.localhost" = "/home/user/frappe/sites/mybench/..." }  # pre-migrate DB dump, used by `fmx switch --previous --restore-db`
+backups = { "mybench.localhost" = "/home/user/frappe/benches/mybench/..." }  # pre-migrate DB dump, used by `fmx switch --previous --restore-db`
 ```
 
 `fmx prune` trims old history rows and their dumps/images, keeping the newest `keep_releases` (current + previous are always safe).
@@ -9585,7 +9586,7 @@ from_image = "local/mybench:20260721091500-def456"
 started_at = "2026-07-28T10:31:05Z"
 phase = "migrate"
 all_sites = false
-backup_dir = "/home/user/frappe/sites/mybench/backups/deploy-20260728103100"
+backup_dir = "/home/user/frappe/benches/mybench/backups/deploy-20260728103100"
 
 [deployments.in_progress.sites."mybench.localhost"]
 status = "started"
@@ -9920,7 +9921,7 @@ Two things this fixes that older behavior didn't:
 
 Source: `docs/lookup/workspace.mdx`
 
-Everything lives under one root, `~/frappe/` by default. Set `FMX_HOME` before any fmx command to move it; everything below moves with it, except `~/.cache/fm/recent_sites.json` (shell completion/prompt history), which always stays under your real home directory.
+Everything lives under one root, `~/frappe/` by default. Set `FMX_HOME` before any fmx command to move it; everything below moves with it, except `~/.cache/fm/recent_sites.json` (shell completion/prompt history, unaffected by the `benches/` rename below), which always stays under your real home directory.
 
 ```bash
 export FMX_HOME=/srv/frappe
@@ -9937,7 +9938,7 @@ export FMX_HOME=/srv/frappe
 ├── locks/              migration.lock and one bench-<name>.lock per bench
 ├── cache/bake/         where fmx bake stages its build context
 ├── services/           the shared mariadb, postgres and nginx-proxy stack
-└── sites/              one directory per bench
+└── benches/            one directory per bench
 ```
 
 | Path | See |
@@ -9967,7 +9968,7 @@ Secrets are mounted into their containers as Docker secrets, never as environmen
 ## One bench [#one-bench]
 
 ```
-~/frappe/sites/mybench.localhost/
+~/frappe/benches/mybench.localhost/
 ├── bench_config.toml                   environment, runtime, SSL, upload limit, restart policy, auth
 ├── docker-compose.yml                  core stack, layered with the two below
 ├── docker-compose.workers.yml
@@ -9989,7 +9990,7 @@ Secrets are mounted into their containers as Docker secrets, never as environmen
 ## Inside the bench [#inside-the-bench]
 
 ```
-~/frappe/sites/mybench.localhost/workspace/frappe-bench/
+~/frappe/benches/mybench.localhost/workspace/frappe-bench/
 ├── apps/                   frappe, erpnext and your own
 ├── sites/                  apps.txt, common_site_config.json, and one directory per site
 ├── logs/                   web, worker and scheduler output
@@ -9997,7 +9998,7 @@ Secrets are mounted into their containers as Docker secrets, never as environmen
 └── env/                    this bench's virtualenv
 ```
 
-This is the standard Frappe bench directory: the one part of the tree that belongs to frappe and bench, not fmx. Use `fmx shell` and `bench` commands rather than editing it by hand.
+This is the standard Frappe bench directory: the one part of the tree that belongs to frappe and bench, not fmx. The `sites/` directory here is Frappe's own and keeps its name; fmx's own folder of benches is `~/frappe/benches`. Use `fmx shell` and `bench` commands rather than editing it by hand.
 
 | Runtime | `apps/` | `sites/assets` |
 |---|---|---|
@@ -10017,9 +10018,9 @@ Per-site database settings live in `sites/<site>/site_config.json`; Redis and an
 | `services/nginx-proxy/confd/fm_headers.conf` | every command | fmx's own template |
 | `services/nginx-proxy/confd/fm-forwarded-trust.conf` | every command | the trusted-proxy set and `[proxy]` |
 | `services/nginx-proxy/confd/fm-real-ip.conf` | `fmx services trusted-proxies` | that command's arguments |
-| `sites/<bench>/configs/nginx/conf/custom/*.conf` | every `fmx start` | the live frontend subnet, bench config |
-| `sites/<bench>/workspace/frappe-bench/config/*.fm.supervisor.conf` | `fmx update --reconfigure-supervisor`, `fmx restart` | bench config, host CPU and RAM |
-| `sites/<bench>/workspace/frappe-bench/config/fm-web-server.sh` | the same commands | gunicorn sizing, trusted-proxy set |
+| `benches/<bench>/configs/nginx/conf/custom/*.conf` | every `fmx start` | the live frontend subnet, bench config |
+| `benches/<bench>/workspace/frappe-bench/config/*.fm.supervisor.conf` | `fmx update --reconfigure-supervisor`, `fmx restart` | bench config, host CPU and RAM |
+| `benches/<bench>/workspace/frappe-bench/config/fm-web-server.sh` | the same commands | gunicorn sizing, trusted-proxy set |
 
 `fmx code --debugger` is the one near-exception: it overwrites `.vscode/{tasks,launch,settings}.json` with fmx's debug template but backs up a differing existing file with a timestamp first. An image-runtime bench gets this only inside the container, nothing on the host.
 
@@ -10040,7 +10041,7 @@ fmx can no longer find what it wrote, so it will neither update nor remove it.
 
 - `fm_config.toml`, including `[network]` subnets recorded on first choice and `[proxy]` written by `fmx services ports`
 - `services/docker-compose.yml`, including published ports, proxy environment, which database services are switched off
-- `sites/<bench>/bench_config.toml`
+- `benches/<bench>/bench_config.toml`
 - each site's `site_config.json`, with one standing exception: `max_file_size` is fmx's, reasserted from `upload_limit` on every `fmx start` (see [`upload_limit`](/lookup/configuration/bench-basics#upload-limit))
 
 **See also:** [Configuration files](/lookup/configuration), [What fmx writes](/lookup/state-changes), [Logs](/lookup/logs)
@@ -10195,8 +10196,8 @@ When New Relic is enabled the wrapper runs gunicorn under `newrelic-admin` with 
 | Log | Location |
 |---|---|
 | fmx CLI | `~/frappe/logs/fm.log` |
-| Frappe app | `sites/<bench>/workspace/frappe-bench/logs/` |
-| Bench nginx | `sites/<bench>/configs/nginx/logs/` |
+| Frappe app | `benches/<bench>/workspace/frappe-bench/logs/` |
+| Bench nginx | `benches/<bench>/configs/nginx/logs/` |
 | Global proxy | `services/nginx-proxy/logs/` |
 | Container stdout/stderr | the Docker log driver |
 
@@ -10217,8 +10218,8 @@ Source: `docs/lookup/logs.mdx`
 | What | Where |
 |---|---|
 | CLI operations | `~/frappe/logs/fm.log` |
-| Bench Frappe processes | `~/frappe/sites/<bench>/workspace/frappe-bench/logs/` |
-| Bench nginx | `~/frappe/sites/<bench>/configs/nginx/logs/` (`access.log`, `error.log`) |
+| Bench Frappe processes | `~/frappe/benches/<bench>/workspace/frappe-bench/logs/` |
+| Bench nginx | `~/frappe/benches/<bench>/configs/nginx/logs/` (`access.log`, `error.log`) |
 | Global MariaDB | `~/frappe/services/mariadb/logs/` |
 | Global nginx proxy | `~/frappe/services/nginx-proxy/logs/` |
 | Global Postgres | none (no log bind at all; container stdout only, via `docker logs fm_postgres`) |
@@ -10292,7 +10293,7 @@ fmx compose mybench config | grep -A2 logging
 
 ## Bench log files [#bench-log-files]
 
-Written by supervisor inside the container to `~/frappe/sites/<bench>/workspace/frappe-bench/logs/`.
+Written by supervisor inside the container to `~/frappe/benches/<bench>/workspace/frappe-bench/logs/`.
 
 | File | Environment | Content |
 |---|---|---|
@@ -10305,7 +10306,7 @@ Written by supervisor inside the container to `~/frappe/sites/<bench>/workspace/
 
 ## Bench nginx access log [#nginx-access-log]
 
-`~/frappe/sites/<bench>/configs/nginx/logs/access.log`, the same structured JSON format the global proxy uses:
+`~/frappe/benches/<bench>/configs/nginx/logs/access.log`, the same structured JSON format the global proxy uses:
 
 ```json
 {"time":"2026-08-24T13:15:43+00:00","request_id":"7f3c...","client":"203.0.113.7","xff":"203.0.113.7","host":"mybench.localhost","scheme":"https","method":"GET","path":"/app/todo","status":200,"bytes":18244,"request_time":0.212,"upstream":"10.0.5.3:80","upstream_status":"200","upstream_time":"0.208","referer":"-","ua":"Mozilla/5.0 ..."}
@@ -10326,11 +10327,11 @@ The JSON format arrived with the v1.0.0 migration, which deletes the generated `
 ```bash
 # Slowest requests
 jq -sr 'sort_by(-.request_time) | .[:20] | .[] | "\(.request_time) \(.status) \(.path)"' \
-  ~/frappe/sites/mybench.localhost/configs/nginx/logs/access.log
+  ~/frappe/benches/mybench.localhost/configs/nginx/logs/access.log
 
 # Error rate by path
 jq -r 'select(.status >= 500) | .path' \
-  ~/frappe/sites/mybench.localhost/configs/nginx/logs/access.log | sort | uniq -c | sort -rn
+  ~/frappe/benches/mybench.localhost/configs/nginx/logs/access.log | sort | uniq -c | sort -rn
 ```
 
 ## Flags before the subcommand [#flags-before-the-subcommand]
@@ -10367,8 +10368,8 @@ Thresholds: [`[prune]` config table](/lookup/configuration/global#fm-prune). The
 
 ```
 # /etc/logrotate.d/frappe-manager
-/home/user/frappe/sites/*/workspace/frappe-bench/logs/*.log
-/home/user/frappe/sites/*/configs/nginx/logs/*.log {
+/home/user/frappe/benches/*/workspace/frappe-bench/logs/*.log
+/home/user/frappe/benches/*/configs/nginx/logs/*.log {
     daily
     rotate 14
     compress
@@ -10400,7 +10401,7 @@ Both are version-aware: fmx records the version each is migrated to and runs onl
 
 **[Warning] fmx migrate refuses while services are behind**
 
-Never migrates the global services as a side effect, because the services tier performs host-wide cutovers (v1.0.0 renames the addresses benches dial):
+Never migrates the global services as a side effect, because the services tier performs host-wide cutovers (v1.0.0 renames the addresses benches dial, and moves every bench to `~/frappe/benches`):
 
 ```
 ⛔ fmx's global services & configuration are behind (v0.19.0 < v1.0.0). Run 'fmx services migrate' first.
@@ -10431,7 +10432,7 @@ A pending migration under `--non-interactive` fails the command, naming `fmx mig
 | Scope | File | Key |
 |---|---|---|
 | Global services & configuration | `~/frappe/fm_config.toml` | `[schema].version` (older `[migration_state]` / `migrated_to` / `system_migrated_to` spellings still read, rewritten on next migration) |
-| Per bench | `~/frappe/sites/<bench>/bench_config.toml` | `[schema].version`, `[schema].last_migration_date` (older `[migration_state]` table name and `migrated_to` key still read, rewritten on next migration) |
+| Per bench | `~/frappe/benches/<bench>/bench_config.toml` | `[schema].version`, `[schema].last_migration_date` (older `[migration_state]` table name and `migrated_to` key still read, rewritten on next migration) |
 
 ### Unknown versions refuse [#unknown-version]
 
@@ -10459,46 +10460,90 @@ Migration path: v0.18.0 → v0.19.0 → v1.0.0
 | `fmx migrate BENCH` / `fmx migrate all` | refused while services are behind. Drains the running target, maintenance page for the run (page drops once the bench answers, or stays with a notice if the run stops with the bench down). `--no-drain`/`--no-maintenance` opt out; `--yes` answers the confirmation; `--exclude-bench` (with `all`) leaves named benches alone; `--rerun` re-applies the current release's steps to an already-current target | same probe, per bench, keeping the numbered steps list; an already-current bench prints `BENCH: nothing to migrate (vX.Y.Z)` instead of a plan |
 
 ```
-migration plan   v0.19.0 → v1.0.0.dev0 · 35 steps · may take a while
+migration plan   v0.20.0 → v1.0.0.dev0 · 36 steps · may take a while
 
 scope
-  benches    mybench.localhost  v0.19.0 → v1.0.0.dev0
-
-warning
-  restart    mybench.localhost · containers recreated
-             to avoid it: fmx stop mybench.localhost, then migrate
+  services   fmx configuration, shared services (mariadb, nginx-proxy)
 
 will change
   ssl        fmx's own config file
   config     fmx's own config file
+  database   the shared database engine
   proxy      bring the proxy's access-log format up to date
   compose    the shared services compose, containers, networks and volume
-  benches    retag and rewrite every bench onto the renamed services, starting ones that were running
+  benches    the benches root directory, recorded deploy-dump paths in bench_config.toml, and acme.sh's saved
+             Le_Webroot
+
+ssl
+  move the global Cloudflare credential into the labelled DNS provider table      fmx's own config file
+
+config
+  rename [migration_state] to [schema] in fmx's own config file                   fmx's own config file
+
+database
+  engine              10.6 -> 11.8
+  backup               258.9 MB
+  location             /home/frappe/frappe/backups/migrations/09-Dec-26--09-38-05/1.0.0/mariadb-datadir
+  if it fails          restore that backup and check the database answers (a fast copy, not an extraction)
+  restore needs        ~864 MB
+  free space           20.9 GB
+  restore headroom     864.0 MB keeps a failed migration's rollback from running out of disk with the database down
+                       (512.0 MB safety floor; 96.0 MB for the engine's own redo log; 256.0 MB for everything else a
+                       restart writes)
+
+compose
+  rename the shared services to their engine names (mariadb, nginx-proxy)         the shared services compose,
+                                                                                   containers, networks and volume
+
+benches
+  move every bench into ~/frappe/benches, the folder that replaces ~/frappe/sites the benches root directory,
+                                                                                   recorded deploy-dump paths in
+                                                                                   bench_config.toml, and acme.sh's
+                                                                                   saved Le_Webroot
+  retag and rewrite this bench's compose onto the renamed services, recreating    this bench's compose and running
+  its containers                                                                  containers
 
 downtime
-  compose    mybench.localhost -- down while 'rename the shared services to their engine names (mariadb, nginx-proxy)' runs
-  benches    mybench.localhost -- down while 'retag and rewrite this bench's compose onto the renamed services, recreating its containers' runs
+  database   every targeted bench -- down while 'back up the shared database, then move its engine to the pinned
+             tag' runs
+  compose    every targeted bench -- down while 'rename the shared services to their engine names (mariadb,
+             nginx-proxy)' runs
+  benches    every targeted bench -- down while 'move every bench into ~/frappe/benches, the folder that replaces
+             ~/frappe/sites' runs
+  benches    every targeted bench -- down while 'retag and rewrite this bench's compose onto the renamed services,
+             recreating its containers' runs
 
 if it fails
-  on failure  ask what to do with a failed bench
+  on failure  revert everything that ran
               a different outcome is --on-failure's choice, not fixed
 
 docs
   manual     https://opensource.rtcamp.com/Frappe-Manager/reference/migrations/
 
 steps
-  1.  apply the v0.20.0 migration
-  2.  move the global Cloudflare credential into the labelled DNS provider table
-  3.  rename [migration_state] to [schema] in fmx's own config file
+  1.  move the global Cloudflare credential into the labelled DNS provider table
+  2.  rename [migration_state] to [schema] in fmx's own config file
+  3.  back up the shared database, then move its engine to the pinned tag (one-way: the datadir is upgraded in
+      place; the route back is the pre-upgrade backup)
+  4.  bring the proxy's access-log format up to date
+  5.  give the proxy the webroot mount and forwarded-proto default new installs get
+  6.  convert each domain's shared vhost.d file into ProxyDropins fragments
+  7.  rename the shared services to their engine names (mariadb, nginx-proxy)
+  8.  move every bench into ~/frappe/benches, the folder that replaces ~/frappe/sites
+  9.  retag and rewrite every bench onto the renamed services, starting ones that were running
+  10. add the postgres service to the services compose, switched off
   …
-  33. retag and rewrite this bench's compose onto the renamed services, recreating its containers
-  34. re-publish a bench's nginx site map for a site just recorded but not yet routed
-  35. reconcile a bench's compose-file services against containers docker already created, after this migration's own rewrites
+  32. rename [migration_state] to [schema] in bench_config.toml
+  33. bump the admin-tools Adminer image to 5 with the login plugin
+  34. retag and rewrite this bench's compose onto the renamed services, recreating its containers
+  35. re-publish a bench's nginx site map for a site just recorded but not yet routed
+  36. reconcile a bench's compose-file services against containers docker already created, after this migration's
+      own rewrites
 
 Dry run: nothing migrated
 ```
 
-Captured from a real `fmx migrate BENCH --dry-run`, trimmed. `scope` is the only part narrowed to this run: a step only needs its own `does`/`changes` text to print in `will change`/`steps`, not a check that this run will actually reach it, so a bench-only run still lists the v1.0.0 release's services-tier rows even though it applies only the bench ones (`migrate_services()` runs only when `global_services_need_migration` is true, which `fmx migrate` always passes as `False`: `migration_manager/migration_base.py:297`, `commands/migrate.py:230`).
+Captured from a real `fmx services migrate --dry-run`, trimmed: steps 11-31 cut from the numbered list, and the repeated redraws of the pending checklist (the dry run executes nothing, so every redraw of it rendered identically) collapsed to one. `scope` is the only part narrowed to this run: a step only needs its own `does`/`changes` text to print in `will change`/`steps`, not a check that this run will actually reach it, so a services-only run still lists the v1.0.0 release's per-bench rows even though those run as part of the same services-tier migration (`migration_manager/migration_base.py:297`, `commands/migrate.py:230`).
 
 Without `--dry-run`, the same card ends in a prompt instead of that last line:
 
@@ -10580,7 +10625,7 @@ A per-site database dump during a migration reaches the host only through the wo
 
 ```
 mybench.localhost: the database dump for mybench.localhost did not reach the host at
-~/frappe/sites/mybench.localhost/workspace/frappe-bench/logs/db-mybench.localhost-<date>.sql.
+~/frappe/benches/mybench.localhost/workspace/frappe-bench/logs/db-mybench.localhost-<date>.sql.
 The export ran, so this is a mount problem, not a database one: the frappe container is
 not sharing frappe-bench/logs.
 ```
@@ -10662,6 +10707,7 @@ No structural changes. Every bench's compose images are re-tagged to the v0.20.0
 | Cloudflare credential | global `[cloudflare]` table in `fm_config.toml` → labelled set `cloudflare` under `[ssl.dns_providers]` |
 | Schema ledger | `[migration_state]` → `[schema]`, folding `migrated_to`/`system_migrated_to` into `version` |
 | Service rename | compose `global-db` → `mariadb`, `global-nginx-proxy` → `nginx-proxy` (containers `fm_mariadb`, `fm_nginx-proxy`); shared networks → `fm-frontend-network`/`fm-backend-network`, subnets carried over; macOS data volume copied to `fm-mariadb-data` (old volume kept, reported for manual removal) |
+| Bench folder | `~/frappe/sites/<bench>` → `~/frappe/benches/<bench>`; no symlink from the old path |
 | Postgres | `postgres` service added to the services compose file, switched off until a bench asks for `--db-type postgres` |
 
 **Per bench**
@@ -10755,7 +10801,7 @@ Every artifact any of this writes, bench-level or global, gets a plain-text `RES
 |---|---|
 | Per bench, copied | `bench_config.toml`, `docker-compose.yml`, `common_site_config.json`, `site_config.json` |
 | Per bench, dumped | gzipped `db-<benchname>-<date>.sql.gz` |
-| Location | `~/frappe/sites/<benchname>/backups/migrations/<DD-Mon-YY--HH-MM-SS>/<fmx version>/` |
+| Location | `~/frappe/benches/<benchname>/backups/migrations/<DD-Mon-YY--HH-MM-SS>/<fmx version>/` |
 | Global services | `docker-compose.yml` copied to `~/frappe/backups/migrations/<timestamp>/<fmx version>/` |
 | Extra per-version artifacts | [Migration history](/lookup/migration-history#version-backups) |
 | Timestamp collisions | microseconds appended, within one run |
@@ -10784,16 +10830,16 @@ Backups are grouped by the migration version that took them, so the version subd
 
 ```bash
 BENCH=mybench.localhost
-BACKUP=~/frappe/sites/$BENCH/backups/migrations/12-Apr-26--14-30-45/1.0.0
+BACKUP=~/frappe/benches/$BENCH/backups/migrations/12-Apr-26--14-30-45/1.0.0
 
 fmx stop $BENCH
 
 # config files
-cp "$BACKUP/bench_config.toml" ~/frappe/sites/$BENCH/
+cp "$BACKUP/bench_config.toml" ~/frappe/benches/$BENCH/
 
 # database: the dump has to be inside the workspace, the only part of the
 # bench directory mounted into the containers
-cp "$BACKUP"/db-*.sql.gz ~/frappe/sites/$BENCH/workspace/frappe-bench/sites/
+cp "$BACKUP"/db-*.sql.gz ~/frappe/benches/$BENCH/workspace/frappe-bench/sites/
 
 fmx start $BENCH
 fmx shell $BENCH -c "bench --site $BENCH restore sites/db-*.sql.gz"
@@ -10805,8 +10851,8 @@ The Frappe site name is the bench name, which is why one variable serves both.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Backup creation fails | usually disk space | `df -h ~/frappe`; `rm -rf ~/frappe/sites/mybench.localhost/backups/migrations/<old-timestamp>/`; if space is genuinely unavailable and you have backups elsewhere, `--skip-backup` or `--skip-db-backup` gets the migration through |
-| A bench is stuck half-migrated | rollback was skipped, or the process was killed mid-run | list timestamps with `ls ~/frappe/sites/mybench.localhost/backups/migrations/` (sorts by day-of-month, not chronologically: read the dates, don't pipe through `sort`), then restore the right one by hand above |
+| Backup creation fails | usually disk space | `df -h ~/frappe`; `rm -rf ~/frappe/benches/mybench.localhost/backups/migrations/<old-timestamp>/`; if space is genuinely unavailable and you have backups elsewhere, `--skip-backup` or `--skip-db-backup` gets the migration through |
+| A bench is stuck half-migrated | rollback was skipped, or the process was killed mid-run | list timestamps with `ls ~/frappe/benches/mybench.localhost/backups/migrations/` (sorts by day-of-month, not chronologically: read the dates, don't pipe through `sort`), then restore the right one by hand above |
 | "Already up to date" but the config looks wrong | n/a | `fmx migrate mybench.localhost --rerun`, not a hand edit of `[schema]`: it re-applies the current release's steps against the bench as it is now |
 
 ## Before a deploy or switch [#before-a-deploy-or-switch]
@@ -10815,7 +10861,7 @@ The Frappe site name is the bench name, which is why one variable serves both.
 |---|---|
 | Controlled by | [`[switch] backup_db`](/lookup/configuration/deploy#deploy-tables): `true` by default, or `"auto"` to dump only when the deploy will run `bench migrate` |
 | Contents | one directory per release: uncompressed `db-<schema>.sql` plus copies of `site_config.json` and `common_site_config.json` |
-| Location | `~/frappe/sites/<benchname>/backups/deploy-<YYYYMMDDHHMMSS>/` |
+| Location | `~/frappe/benches/<benchname>/backups/deploy-<YYYYMMDDHHMMSS>/` |
 | Stopped web container | still dumps: fmx runs the dump in a throwaway container instead |
 | Stopped bench + migrating switch | refused before anything else happens, naming `fmx start`: the migration needs the bench's own redis |
 | Schema name unresolvable, or export fails | dump is skipped with a warning, not a failure |
@@ -11535,7 +11581,7 @@ This is the 1.0.0 cycle. Version 0.21.0 was never published: its work ships here
 
 ### Breaking Changes [#breaking-changes]
 
-- **layout!:** Benches move from `~/frappe/sites` to `~/frappe/benches`, and the migration moves them for you. The folder was named when fmx called the thing it manages a "site"; it manages benches, each of which holds sites, and the old name made every path in a backup script, a cron entry and a support answer say the opposite of what the command says. `fmx services migrate` does the move while every bench is already stopped for the shared-services rename, so it costs no extra downtime: the containers are recreated on the new path, with the same names, the same volumes and the same data, and the benches that were running come back up. The recorded paths that would otherwise go stale travel with them -- each bench's saved deploy dumps, and acme.sh's stored webroot for every Let's Encrypt certificate, which would have failed a renewal weeks later rather than failing now. There is no symlink left at the old name: a script still naming it fails at the next run, which is when it can be fixed. Until the migration runs, fmx keeps reading the old folder, so upgrading fmx alone changes nothing.
+- **layout!:** Benches move from `~/frappe/sites` to `~/frappe/benches`, and the migration moves them for you. The folder was named when fmx called the thing it manages a "site"; it manages benches, each of which holds sites, and the old name made every path in a backup script, a cron entry and a support answer say the opposite of what the command says. `fmx services migrate` does the move while every bench is already stopped for the shared-services rename, so it costs no extra downtime: the containers are recreated on the new path, with the same names, the same volumes and the same data, and the benches that were running come back up. The recorded paths that would otherwise go stale travel with them -- each bench's saved deploy dumps, and acme.sh's stored webroot for every Let's Encrypt certificate, which would have failed a renewal weeks later rather than failing now. There is no symlink left at the old name: a script still naming it fails at the next run, which is when it can be fixed. Until the migration runs, fmx keeps reading the old folder, so upgrading fmx alone changes nothing. Every doc naming the folder, the migration history and troubleshooting pages, and the captured `--dry-run` plan card are updated to the new path.
 
 - **env!:** Every environment variable fmx reads carries the `FMX_` namespace, and the old `FM_` spellings are gone rather than aliased, because a name nobody can see failing is worse than one that fails loudly on the first run. `FM_DOCKER_IMAGE_TAG`, `FM_LETSENCRYPT_STAGING`, `FM_THEME` and `FM_STYLE` become `FMX_DOCKER_IMAGE_TAG`, `FMX_LETSENCRYPT_STAGING`, `FMX_THEME` and `FMX_STYLE`. The install script's own variables move under a prefix of their own -- `FMX_INSTALL_USERNAME`, `FMX_INSTALL_DEV`, `FMX_INSTALL_BRANCH`, `FMX_INSTALL_FORCE`, `FMX_INSTALL_NON_INTERACTIVE`, `FMX_INSTALL_PYTHON_VERSION` -- so an installer setting can never be mistaken for a setting the CLI reads. The composite action's `FM_VERSION` override is `FMX_VERSION`, and the config expander substitutes `FMX_ACTION_*` names. One name keeps working unchanged: `FRAPPE_MANAGER_HOME`, which every published version has read and which sits in people's cron entries and CI; `FMX_HOME` is its new spelling and wins when both are set
 
