@@ -25,7 +25,7 @@ A local bench to develop against, on `.localhost`, nothing to configure.
 One command installs fmx, and Docker with it if you don't already have it.
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash
+curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/dev/install.sh | bash
 fmx create shop/erp.localhost --apps erpnext
 ```
 
@@ -114,7 +114,7 @@ Ports 80 and 443 need to be free: fmx's shared proxy binds both.
 On Ubuntu or macOS:
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash
+curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/dev/install.sh | bash
 ```
 
 On Windows, run this same command inside a WSL 2 distro.
@@ -122,7 +122,7 @@ On Windows, run this same command inside a WSL 2 distro.
 This installs `uv` and `fmx`. It does **not** install Docker: if the machine has none, it prints the options (Docker Desktop, OrbStack, Colima on macOS; Docker Engine on Ubuntu) and stops short of installing one. Already have Docker running? The script only checks it is reachable. Want the script to install Docker Desktop/Engine for you:
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash -s -- --with-docker
+curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/dev/install.sh | bash -s -- --with-docker
 ```
 
 Already have `uv`? This installs fmx on its own, leaving Docker to you:
@@ -218,7 +218,7 @@ Nothing else on the server is a prerequisite: the installer in the next step bri
 SSH in as `root` and run the installer, naming your own GitHub username:
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | \
+curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/dev/install.sh | \
   bash -s -- --with-docker --ssh-key-from-github YOUR-GITHUB-USER
 ```
 
@@ -3219,7 +3219,7 @@ pipx install --python 3.14 \
 **script**
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash -s -- --branch develop
+curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/dev/install.sh | bash -s -- --branch develop
 ```
 
 `--branch NAME` installs from that branch and implies `--dev`; `--dev` alone is the same thing pinned to `develop`. Re-running replaces an existing stable install. Full option reference: [The install script](/lookup/installer).
@@ -3246,7 +3246,7 @@ Source: `docs/tasks/run-fmx-on-windows.mdx`
 fmx runs on Windows through WSL 2. Install it inside the WSL distro exactly as you would on Linux:
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash
+curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/dev/install.sh | bash
 ```
 
 Or, with `uv` already in the distro:
@@ -9837,7 +9837,7 @@ Detecting one flips fmx to `--non-interactive` and plain `--progress` automatica
 Source: `docs/lookup/installer.mdx`
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash
+curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/dev/install.sh | bash
 ```
 
 One copy of the script, served by this site. It installs `uv` and the fmx CLI, and the old `fm` name, which still works but prints a deprecation warning and will be withdrawn in a later release. Docker is **not** installed by default; see [Docker is opt-in](#docker-is-opt-in) below. Compare with [installing with uv, pipx or pip](/tasks/installing-fmx-with-uv-pipx-or-pip), where Docker, Git and Python are already yours.
@@ -9845,7 +9845,7 @@ One copy of the script, served by this site. It installs `uv` and the fmx CLI, a
 Options go after `bash -s --`:
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash -s -- --with-docker
+curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/dev/install.sh | bash -s -- --with-docker
 ```
 
 ## Docker is opt-in [#docker-is-opt-in]
@@ -9890,7 +9890,7 @@ Created user frappe (docker group). No password is set, so password login is dis
 ## Reaching the account with `--ssh-key-from-github` [#ssh-key-from-github]
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/install.sh | bash -s -- --ssh-key-from-github octocat
+curl --proto '=https' --tlsv1.2 -fsSL https://opensource.rtcamp.com/Frappe-Manager/dev/install.sh | bash -s -- --ssh-key-from-github octocat
 ```
 
 Fetches `https://github.com/<user>.keys` and **appends** every key to the account's `authorized_keys`; a key already present (matched on its type and material, not the whole line) is skipped, so re-running never duplicates and never drops a key you are currently logged in with. Each appended line gets an origin comment, `fmx:github.com/<user>`, since GitHub serves `.keys` stripped of comments and an anonymous key is unreadable later. The script sets `~/.ssh` to `700` and `authorized_keys` to `600`, since sshd ignores a file anyone else could write to.
@@ -10558,7 +10558,7 @@ if it fails
               a different outcome is --on-failure's choice, not fixed
 
 docs
-  manual     https://opensource.rtcamp.com/Frappe-Manager/reference/migrations/
+  manual     https://opensource.rtcamp.com/Frappe-Manager/dev/reference/migrations/
 
 steps
   1.  move the global Cloudflare credential into the labelled DNS provider table
