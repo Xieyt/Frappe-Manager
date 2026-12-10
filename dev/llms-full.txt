@@ -3641,6 +3641,22 @@ fmx will say it found no schema name to drop. That is the point of the message r
 
 **Fix:** address the site explicitly: `fmx shell mybench/other.localhost`. The full resolution order is in [Configuration: primary site](/lookup/configuration/bench-basics#primary-site).
 
+## Frappe's AI agent stops working after a restart [#frappes-ai-agent-stops-working-after-a-restart]
+
+**Symptom:** frappe's AI agent worked, and stopped after something recreated the bench's containers: `fmx stop` then `fmx start`, a switch, a reboot, a Docker daemon restart. `fmx restart` on its own does not cause this.
+
+**Meaning:** frappe forks that daemon once, detached, and nothing restarts it, so it dies with the container it was forked in.
+
+**Confirm.** Ask the daemon, inside the bench:
+
+```bash
+fmx shell mybench -c "bench flow-server status"
+```
+
+It answers `flow server running on ...` or `flow server not running`.
+
+**Fix.** Have fmx supervise it instead of frappe: upgrade, and the 1.0.0 migration adopts every existing bench. On a bench created since, check [`flow_server`](/lookup/configuration/bench-basics#flow-server) is on. A bench on frappe older than v16 has no such daemon and is not broken.
+
 ## A command refuses saying something else is busy [#a-command-refuses-saying-something-else-is-busy]
 
 **Symptom:** a command exits immediately with a line like one of these, instead of doing anything:
@@ -8761,6 +8777,26 @@ Avoid editing proxy or nginx files by hand; `fmx update` writes every layer cons
 
 ---
 
+### `flow_server` [#flow-server]
+
+(Default: `true`; Type: `boolean`; File key: `flow_server`)
+
+Run frappe's AI agent daemon (`bench flow-server`) under the bench's supervisor, so it is restarted with everything else.
+
+```toml
+flow_server = true
+```
+
+Frappe otherwise forks that daemon itself, once, detached, with nothing watching it: it dies whenever the container is recreated (`fmx stop` then `start`, a switch, a reboot, a Docker daemon restart) and never comes back. Supervising it is the difference between a daemon that survives those and one that does not.
+
+When this is on, fmx writes `flow_server_manager = "supervisor"` into the bench's `common_site_config.json`, which is what stops frappe forking a second copy of its own. **When it is off, fmx writes nothing there at all**: the key is absent rather than `false`, so frappe's own default governs. An operator who turns this off and goes looking for the key will not find it, which is the intended state, not a failed write.
+
+A bench on frappe older than v16 has no such daemon, and that is not an error: the program starts, finds no `flow` binary, says so once and stops, with no retry loop.
+
+**Change via:** `fmx create BENCH --flow-server enable|disable`. Existing benches are adopted by the 1.0.0 migration.
+
+---
+
 ### `restart_policy` [#restart-policy]
 
 (Default: `"no"` (dev), `"unless-stopped"` (prod); Type: `"no" | "always" | "on-failure" | "unless-stopped"`; File key: `restart_policy`)
@@ -9277,7 +9313,7 @@ Every key that drives the bake/switch pipeline (`fmx bake`, `fmx switch`, `fmx p
 | `rollback_db` | `false` | on failure, also restore every touched site's DB dump (requires `backup_db`). The image only rolls back once every touched site's dump has been restored; if any restore is declined or fails, the bench parks instead |
 | `install_apps` | `true` | during finalize, install apps the new image carries that a site does not have yet, computed per site from its own `bench list-apps` (the image is asked directly, so it works on any switch) |
 | `keep_releases` | `7` | retention used by `fmx prune` |
-| `common_site_config` | (none) | keys merged into `common_site_config.json` during finalize |
+| `common_site_config` | (none) | keys merged into `common_site_config.json` during finalize. fmx writes one key there itself: `flow_server_manager = "supervisor"`, whenever [`flow_server`](/lookup/configuration/bench-basics#flow-server) is on, which is what stops frappe forking its own copy of the AI agent daemon. With it off the key is absent rather than `false` |
 | `site_config` | (none) | keys merged into every site's `site_config.json` during finalize |
 | `hooks` | (none) | switch hooks, one table per phase: `before_migrate`, `after_migrate`, `before_restart`, `after_restart`, and the terminal `after_switch`. Each runs in the container, and each has a `host.*` variant that runs on the host; see [Run scripts around a deploy](/tasks/run-scripts-around-a-deploy) |
 
