@@ -98,6 +98,10 @@ App to install (repeatable). Frappe is always first.
 Let DocType edits write app source files. Already on for a dev-environment bench.
 </Option>
 
+<Option flag="--flow-server" placeholder="[enable|disable]" default="enable">
+Run frappe's AI agent daemon (bench flow-server) under supervisor, autorestarted. Off leaves frappe's own unsupervised fork, which dies with the container and never comes back.
+</Option>
+
 <Option flag="--bench-only" default="false">
 Create the bench (config, directory, workspace or image, and containers) with no site in it. 'fmx create BENCH/SITE' adds a site afterwards, into the workspace and containers already there. Every Site Option is ignored: there is no site yet for them to describe.
 </Option>
