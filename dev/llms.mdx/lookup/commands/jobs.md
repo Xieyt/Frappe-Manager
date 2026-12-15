@@ -1,6 +1,6 @@
 # fmx jobs (/lookup/commands/jobs)
 
-Pause and resume a bench's background job processing (RQ workers).
+Pause and resume a bench's background job processing (RQ workers)
 
 ## Usage [#usage]
 

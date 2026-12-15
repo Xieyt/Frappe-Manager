@@ -1,6 +1,6 @@
 # fmx tools (/lookup/commands/tools)
 
-Manage a bench's admin tools.
+Manage a bench's admin tools
 
 ## Usage [#usage]
 

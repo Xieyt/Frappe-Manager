@@ -1,6 +1,6 @@
 # fmx self (/lookup/commands/self)
 
-Manage the fmx installation itself: upgrade it, pull images, stop everything, print its agent skill, uninstall.
+Manage the fmx installation itself: upgrade it, pull images, stop everything, print its agent skill, uninstall
 
 ## Usage [#usage]
 

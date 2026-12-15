@@ -1,6 +1,6 @@
 # fmx auth (/lookup/commands/auth)
 
-Put an HTTP basic auth prompt in front of a bench: the site, the admin tools, or both.
+Put an HTTP basic auth prompt in front of a bench: the site, the admin tools, or both
 
 ## Usage [#usage]
 

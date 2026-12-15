@@ -1,6 +1,6 @@
 # fmx ssl (/lookup/commands/ssl)
 
-Issue, import, renew, list and remove certificates, and manage DNS credentials and the dev CA.
+Issue, import, renew, list and remove certificates, and manage DNS credentials and the dev CA
 
 ## Usage [#usage]
 

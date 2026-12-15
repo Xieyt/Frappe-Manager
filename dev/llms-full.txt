@@ -5512,7 +5512,7 @@ fmx update mybench --sync-dev-packages
 
 Source: `docs/lookup/commands/apps.mdx`
 
-Manage the apps installed on a bench.
+Manage the apps installed on a bench
 
 ## Usage [#usage]
 
@@ -5630,7 +5630,7 @@ fmx apps list mybench --json
 
 Source: `docs/lookup/commands/domain.mdx`
 
-Manage a bench's alias domains.
+Manage a bench's alias domains
 
 ## Usage [#usage]
 
@@ -5783,7 +5783,7 @@ fmx domain list mybench --json
 
 Source: `docs/lookup/commands/tools.mdx`
 
-Manage a bench's admin tools.
+Manage a bench's admin tools
 
 ## Usage [#usage]
 
@@ -5961,7 +5961,7 @@ fmx tools status mybench --json --fields sites
 
 Source: `docs/lookup/commands/telemetry.mdx`
 
-Manage a bench's telemetry (APM) backends.
+Manage a bench's telemetry (APM) backends
 
 ## Usage [#usage]
 
@@ -6132,7 +6132,7 @@ fmx telemetry status otherbench --json
 
 Source: `docs/lookup/commands/jobs.mdx`
 
-Pause and resume a bench's background job processing (RQ workers).
+Pause and resume a bench's background job processing (RQ workers)
 
 ## Usage [#usage]
 
@@ -6291,7 +6291,7 @@ fmx ngrok mybench/shop.example.com
 
 Source: `docs/lookup/commands/auth.mdx`
 
-Put an HTTP basic auth prompt in front of a bench: the site, the admin tools, or both.
+Put an HTTP basic auth prompt in front of a bench: the site, the admin tools, or both
 
 ## Usage [#usage]
 
@@ -6469,7 +6469,7 @@ fmx auth status mybench/b.example.com
 
 Source: `docs/lookup/commands/maintenance.mdx`
 
-Put a bench's domains, aliases included, behind a maintenance page.
+Put a bench's domains, aliases included, behind a maintenance page
 
 ## Usage [#usage]
 
@@ -6631,7 +6631,7 @@ fmx maintenance status
 
 Source: `docs/lookup/commands/ssl.mdx`
 
-Issue, import, renew, list and remove certificates, and manage DNS credentials and the dev CA.
+Issue, import, renew, list and remove certificates, and manage DNS credentials and the dev CA
 
 ## Usage [#usage]
 
@@ -7455,7 +7455,7 @@ fmx prune mybench --only releases --keep-releases 3
 
 Source: `docs/lookup/commands/services.mdx`
 
-Manage the shared database servers and nginx proxy every bench uses.
+Manage the shared database servers and nginx proxy every bench uses
 
 ## Usage [#usage]
 
@@ -8026,7 +8026,7 @@ fmx migrate all --exclude-bench mybench1,mybench2
 
 Source: `docs/lookup/commands/self.mdx`
 
-Manage the fmx installation itself: upgrade it, pull images, stop everything, print its agent skill, uninstall.
+Manage the fmx installation itself: upgrade it, pull images, stop everything, print its agent skill, uninstall
 
 ## Usage [#usage]
 

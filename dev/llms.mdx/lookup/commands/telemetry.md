@@ -1,6 +1,6 @@
 # fmx telemetry (/lookup/commands/telemetry)
 
-Manage a bench's telemetry (APM) backends.
+Manage a bench's telemetry (APM) backends
 
 ## Usage [#usage]
 

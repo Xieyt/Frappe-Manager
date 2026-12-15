@@ -1,6 +1,6 @@
 # fmx domain (/lookup/commands/domain)
 
-Manage a bench's alias domains.
+Manage a bench's alias domains
 
 ## Usage [#usage]
 

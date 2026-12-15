@@ -1,6 +1,6 @@
 # fmx apps (/lookup/commands/apps)
 
-Manage the apps installed on a bench.
+Manage the apps installed on a bench
 
 ## Usage [#usage]
 

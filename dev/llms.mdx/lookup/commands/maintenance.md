@@ -1,6 +1,6 @@
 # fmx maintenance (/lookup/commands/maintenance)
 
-Put a bench's domains, aliases included, behind a maintenance page.
+Put a bench's domains, aliases included, behind a maintenance page
 
 ## Usage [#usage]
 
