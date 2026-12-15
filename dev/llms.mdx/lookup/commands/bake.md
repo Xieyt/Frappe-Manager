@@ -121,7 +121,7 @@ Standalone bake only: Node version to bake.
 Standalone bake only: GitHub token for private app repos (or use GITHUB_TOKEN env var).
 </Option>
 
-<Option flag="--source" placeholder="TEXT">
+<Option flag="--source" placeholder="[provision|workspace]">
 Where app code comes from: 'provision' (default) clones and installs fresh, 'workspace' snapshots the bench's current on-disk workspace (bench mode only).
 </Option>
 

@@ -425,7 +425,7 @@ fmx services prune --only containers
 ### Options [#options_5]
 
 <OptionList>
-<Option flag="--only" placeholder="TEXT">
+<Option flag="--only" placeholder="[backups|logs|containers]">
 Run only this category: backups, logs, or containers. Default: all three.
 </Option>
 
@@ -565,7 +565,7 @@ fmx services trusted-proxies set --local --json
 #### Options [#options_7]
 
 <OptionList>
-<Option flag="--cdn" placeholder="TEXT">
+<Option flag="--cdn" placeholder="[cloudflare]">
 Trust a CDN's published ranges. Supported: cloudflare.
 </Option>
 
