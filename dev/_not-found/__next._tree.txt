@@ -2,4 +2,4 @@
 :HL["/Frappe-Manager/dev/_next/static/chunks/09olhdqc0qzx1.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":64,"c":"$Q2"}]]
-0:{"b":"RfTAGdon9zbn0_YQS1gWf","t":{"t":{"s":"","h":16,"c":"$Q1"}}}
+0:{"b":"ffJq2t53HTEUkOhSLn5Gi","t":{"t":{"s":"","h":16,"c":"$Q1"}}}
