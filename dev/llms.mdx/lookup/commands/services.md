@@ -581,6 +581,10 @@ Trust a reverse proxy running on this machine.
 Header the client IP is read from. Defaults to CF-Connecting-IP for --cdn cloudflare and X-Forwarded-For otherwise; anything that is not a valid header name is refused.
 </Option>
 
+<Option flag="--dry-run" default="false">
+Print what would be trusted and exit without writing; never prompts.
+</Option>
+
 <Option flag="--json" default="false">
 Emit this command's result as JSON on clean stdout.
 </Option>
@@ -615,6 +619,10 @@ fmx services trusted-proxies clear
 #### Options [#options_8]
 
 <OptionList>
+<Option flag="--dry-run" default="false">
+Print what would stop being trusted and exit without writing.
+</Option>
+
 <Option flag="--json" default="false">
 Emit this command's result as JSON on clean stdout.
 </Option>
