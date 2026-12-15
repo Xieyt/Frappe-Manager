@@ -6,7 +6,7 @@
 $ fmx restart BENCH [OPTIONS]
 ```
 
-Restart bench services: web and workers by default, redis and nginx on request.
+Restart bench services: web and workers by default, redis and nginx on request
 
 Workers drain first: fmx waits up to \[workers].drain_timeout for in-flight jobs, and rather than kill a job that overruns it resumes the workers and aborts the restart before any service is touched. --no-drain skips the wait and interrupts running jobs, --force kills everything fast, and a run naming --service skips the drain as well.
 

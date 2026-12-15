@@ -6,7 +6,7 @@
 $ fmx update BENCH(/SITE) [OPTIONS]
 ```
 
-Change a bench's runtime, networking and site settings, showing the plan before it applies.
+Change a bench's runtime, networking and site settings, showing the plan before it applies
 
 The settings it owns: environment, developer mode, restart policy, Python and Node version, upload limit, database CA, and the redis endpoints.
 

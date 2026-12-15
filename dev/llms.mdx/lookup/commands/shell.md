@@ -6,7 +6,7 @@
 $ fmx shell BENCH(/SITE) [OPTIONS]
 ```
 
-Open a shell in one of a bench's containers, or run a command in it.
+Open a shell in one of a bench's containers, or run a command in it
 
 A command can come from -c, from the arguments after --, or from stdin when stdin is not a terminal, and its exit code becomes fmx's. --bench-console works on the frappe service only: interactively it is bench console, and with -c or piped input it runs Python with frappe already initialised and connected.
 

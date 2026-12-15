@@ -4637,7 +4637,7 @@ Source: `docs/lookup/commands/create.mdx`
 $ fmx create BENCH(/SITE) [OPTIONS]
 ```
 
-Create a new bench, or add a site to one that already exists.
+Create a new bench, or add a site to one that already exists
 
 fmx create shop makes the bench shop serving the site shop.localhost. fmx create shop/b.example.com adds b.example.com to the bench shop, leaving the sites already there untouched, and --bench-only makes an empty bench with no site at all. A bench name is just a name: it does not have to be a domain, and the site it serves is a separate thing from it.
 
@@ -4767,7 +4767,7 @@ Source: `docs/lookup/commands/start.mdx`
 $ fmx start BENCH
 ```
 
-Start what is stopped, from the files as they are, and nothing else.
+Start what is stopped, from the files as they are, and nothing else
 
 Every start refreshes the bench's own nginx config and its entry in the global proxy, so a bench that predates a change fmx makes there heals by being started. It does NOT rewrite the supervisord config, common_site_config.json or the workers compose file, and it never recreates a container whose compose file has drifted -- not even a stopped one, and not on an already-running bench: a mismatch is reported, naming the command that applies it. Those are 'fmx update' (config rewrites) and 'fmx restart --recreate' (replacing containers), both of which plan, confirm and drain.
 
@@ -4795,7 +4795,7 @@ Source: `docs/lookup/commands/stop.mdx`
 $ fmx stop BENCH [OPTIONS]
 ```
 
-Stop a bench's containers, admin tools and workers.
+Stop a bench's containers, admin tools and workers
 
 In-flight background jobs are waited for first: a container stop gives a running job ten seconds and then kills it, which leaves the job recorded as still running with nothing to finish it until the bench starts again — RQ's own cleanup only runs from a live worker, and none exists while every container is down. If they outlast \[workers].drain_timeout the bench is left running and nothing is stopped, so the stop can be retried; --no-drain stops immediately and interrupts them.
 
@@ -4837,7 +4837,7 @@ Source: `docs/lookup/commands/restart.mdx`
 $ fmx restart BENCH [OPTIONS]
 ```
 
-Restart bench services: web and workers by default, redis and nginx on request.
+Restart bench services: web and workers by default, redis and nginx on request
 
 Workers drain first: fmx waits up to \[workers].drain_timeout for in-flight jobs, and rather than kill a job that overruns it resumes the workers and aborts the restart before any service is touched. --no-drain skips the wait and interrupts running jobs, --force kills everything fast, and a run naming --service skips the drain as well.
 
@@ -4913,7 +4913,7 @@ Source: `docs/lookup/commands/delete.mdx`
 $ fmx delete BENCH(/SITE) [OPTIONS]
 ```
 
-Delete a whole bench, or one site out of one.
+Delete a whole bench, or one site out of one
 
 BENCH deletes the bench: every site in it, its containers and volumes, its whole directory, and its TLS certificates. A bench serving more than one site also needs --all-sites and asks for its name typed back, because one word would otherwise destroy several separately named sites.
 
@@ -4994,7 +4994,7 @@ Source: `docs/lookup/commands/reset.mdx`
 $ fmx reset BENCH(/SITE) [OPTIONS]
 ```
 
-Destroy one site: drop its database and reinstall every app, losing all site data.
+Destroy one site: drop its database and reinstall every app, losing all site data
 
 The address picks the site. fmx reset BENCH resets the bench's own site; fmx reset BENCH/SITE resets exactly SITE and leaves the bench's other sites alone.
 
@@ -5051,7 +5051,7 @@ Source: `docs/lookup/commands/list.mdx`
 $ fmx list [OPTIONS]
 ```
 
-List all benches with status, runtime, installed apps and deploy state.
+List all benches with status, runtime, installed apps and deploy state
 
 A bench whose config will not load is reported as a warning and left out of the listing; every other bench still lists. --json includes it instead, as a row carrying the error.
 
@@ -5095,7 +5095,7 @@ Source: `docs/lookup/commands/info.mdx`
 $ fmx info BENCH [OPTIONS]
 ```
 
-Show a bench's URL, credentials, apps, deploy history and live service state.
+Show a bench's URL, credentials, apps, deploy history and live service state
 
 Every secret on the card is printed in cleartext: the administrator password, the site database password, and the basic auth password while a surface is protected. The shared mariadb root credentials moved to fmx services info.
 
@@ -5136,7 +5136,7 @@ Source: `docs/lookup/commands/shell.mdx`
 $ fmx shell BENCH(/SITE) [OPTIONS]
 ```
 
-Open a shell in one of a bench's containers, or run a command in it.
+Open a shell in one of a bench's containers, or run a command in it
 
 A command can come from -c, from the arguments after --, or from stdin when stdin is not a terminal, and its exit code becomes fmx's. --bench-console works on the frappe service only: interactively it is bench console, and with -c or piped input it runs Python with frappe already initialised and connected.
 
@@ -5227,7 +5227,7 @@ Source: `docs/lookup/commands/code.mdx`
 $ fmx code BENCH [OPTIONS]
 ```
 
-Write fmx's VSCode devcontainer config into the bench's container, then launch VSCode and attach to it.
+Write fmx's VSCode devcontainer config into the bench's container, then launch VSCode and attach to it
 
 Writing is the durable half and always happens: the metadata covers extensions, the user VSCode runs as, and editor settings, and VSCode applies it however you connect. Needs the bench up; --force-start starts it.
 
@@ -5286,7 +5286,7 @@ Source: `docs/lookup/commands/logs.mdx`
 $ fmx logs BENCH [OPTIONS]
 ```
 
-Show a bench's web server log, or a container's log with --service.
+Show a bench's web server log, or a container's log with --service
 
 Without --service this reads the bench's log files on the host, so it works whether or not the bench is up. With --service the logs come from docker and that container has to be running.
 
@@ -5343,7 +5343,7 @@ Source: `docs/lookup/commands/compose.mdx`
 $ fmx compose BENCH
 ```
 
-Run docker compose against a bench with all of its compose files already wired up.
+Run docker compose against a bench with all of its compose files already wired up
 
 Everything after the bench name is handed to docker compose untouched, so any subcommand and flag it accepts works here.
 
@@ -5401,7 +5401,7 @@ Source: `docs/lookup/commands/update.mdx`
 $ fmx update BENCH(/SITE) [OPTIONS]
 ```
 
-Change a bench's runtime, networking and site settings, showing the plan before it applies.
+Change a bench's runtime, networking and site settings, showing the plan before it applies
 
 The settings it owns: environment, developer mode, restart policy, Python and Node version, upload limit, database CA, and the redis endpoints.
 
@@ -5522,8 +5522,8 @@ $ fmx apps COMMAND [ARGS]...
 
 | Command | Description |
 |---|---|
-| [`fmx apps add`](#fmx-apps-add) | Fetch app code onto a bench and install it into its site(s). |
-| [`fmx apps list`](#fmx-apps-list) | List the apps a bench has recorded, and what is actually on disk. |
+| [`fmx apps add`](#fmx-apps-add) | Fetch app code onto a bench and install it into its site(s) |
+| [`fmx apps list`](#fmx-apps-list) | List the apps a bench has recorded, and what is actually on disk |
 
 ## `fmx apps add` [#fmx-apps-add]
 
@@ -5533,7 +5533,7 @@ $ fmx apps COMMAND [ARGS]...
 $ fmx apps add BENCH(/SITE|all) APP:REF... [OPTIONS]
 ```
 
-Fetch app code onto a bench and install it into its site(s).
+Fetch app code onto a bench and install it into its site(s)
 
 Fetching an app's code and installing it into a site's database are different things. A plain fmx apps add BENCH fetches the code and adds the app to the bench's sites/apps.txt, so any site created afterwards gets it, and installs it into nothing. It does not write an \[\[apps]] entry in bench_config.toml -- that is a bake config's job, which is why fmx apps list reports such an app as present on disk but not recorded. fmx apps add BENCH/SITE installs and migrates that one site, and fmx apps add BENCH/all does every site the bench serves, reporting failures per site and exiting non-zero without stopping at the first.
 
@@ -5593,7 +5593,7 @@ fmx apps add mybench/all erpnext:version-15 --no-drain
 $ fmx apps list BENCH [OPTIONS]
 ```
 
-List the apps a bench has recorded, and what is actually on disk.
+List the apps a bench has recorded, and what is actually on disk
 
 Recorded apps come from bench_config.toml, with their pinned refs. Installed apps come from sites/apps.txt, which lives inside the bench's own data directory -- mount OR image -- so this reads it the same way on both; "installed" is left out, not guessed, only when that file genuinely isn't there.
 
@@ -5640,9 +5640,9 @@ $ fmx domain COMMAND [ARGS]...
 
 | Command | Description |
 |---|---|
-| [`fmx domain add`](#fmx-domain-add) | Add alias domains to a bench's site. |
-| [`fmx domain remove`](#fmx-domain-remove) | Remove an alias domain from whichever site of the bench serves it. |
-| [`fmx domain list`](#fmx-domain-list) | List every site's primary domain and its alias domains, one per line. |
+| [`fmx domain add`](#fmx-domain-add) | Add alias domains to a bench's site |
+| [`fmx domain remove`](#fmx-domain-remove) | Remove an alias domain from whichever site of the bench serves it |
+| [`fmx domain list`](#fmx-domain-list) | List every site's primary domain and its alias domains, one per line |
 
 ## `fmx domain add` [#fmx-domain-add]
 
@@ -5652,7 +5652,7 @@ $ fmx domain COMMAND [ARGS]...
 $ fmx domain add BENCH(/SITE) DOMAIN... [OPTIONS]
 ```
 
-Add alias domains to a bench's site.
+Add alias domains to a bench's site
 
 A bare BENCH attaches the aliases to its primary site; name a site with BENCH/SITE when the bench serves more than one. 'all' is refused here -- an alias belongs to one site.
 
@@ -5707,7 +5707,7 @@ fmx domain add mybench shared.example.com --allow-domain-conflicts
 $ fmx domain remove BENCH(/DOMAIN) [OPTIONS]
 ```
 
-Remove an alias domain from whichever site of the bench serves it.
+Remove an alias domain from whichever site of the bench serves it
 
 Takes the DOMAIN you are removing, not the site it belongs to: fmx looks up which site serves it. That is the mirror of fmx domain add, which takes the SITE you are adding to, because the domain does not exist yet to be named. Same rule as fmx ssl remove BENCH/DOMAIN.
 
@@ -5746,7 +5746,7 @@ fmx domain remove mybench/www.example.com --json
 $ fmx domain list BENCH [OPTIONS]
 ```
 
-List every site's primary domain and its alias domains, one per line.
+List every site's primary domain and its alias domains, one per line
 
 Output is plain lines rather than a table, so a hostname can be copied out of it intact.
 
@@ -5793,9 +5793,9 @@ $ fmx tools COMMAND [ARGS]...
 
 | Command | Description |
 |---|---|
-| [`fmx tools enable`](#fmx-tools-enable) | Start the admin tools (Adminer at /adminer, Mailpit at /mailpit), or route a site to them. |
-| [`fmx tools disable`](#fmx-tools-disable) | Stop the admin tools (Adminer at /adminer, Mailpit at /mailpit), or unroute a site from them. |
-| [`fmx tools status`](#fmx-tools-status) | Report whether admin tools are configured, whether they are enabled, and which sites route to them. |
+| [`fmx tools enable`](#fmx-tools-enable) | Start the admin tools (Adminer at /adminer, Mailpit at /mailpit), or route a site to them |
+| [`fmx tools disable`](#fmx-tools-disable) | Stop the admin tools (Adminer at /adminer, Mailpit at /mailpit), or unroute a site from them |
+| [`fmx tools status`](#fmx-tools-status) | Report whether admin tools are configured, whether they are enabled, and which sites route to them |
 
 ## `fmx tools enable` [#fmx-tools-enable]
 
@@ -5805,7 +5805,7 @@ $ fmx tools COMMAND [ARGS]...
 $ fmx tools enable BENCH(/SITE|all) [OPTIONS]
 ```
 
-Start the admin tools (Adminer at /adminer, Mailpit at /mailpit), or route a site to them.
+Start the admin tools (Adminer at /adminer, Mailpit at /mailpit), or route a site to them
 
 BENCH starts the one container pair the bench has, seeding its compose file on first use; this only routes, so protecting what it starts is a separate 'fmx auth enable BENCH --tools' call. BENCH/SITE only adds the routes for that site's hostnames, leaving the containers as they were; BENCH/all restores the routes for every site the bench serves.
 
@@ -5875,7 +5875,7 @@ fmx tools enable mybench/all
 $ fmx tools disable BENCH(/SITE|all) [OPTIONS]
 ```
 
-Stop the admin tools (Adminer at /adminer, Mailpit at /mailpit), or unroute a site from them.
+Stop the admin tools (Adminer at /adminer, Mailpit at /mailpit), or unroute a site from them
 
 BENCH stops the one container pair the bench has. BENCH/SITE only drops the routes for that site's hostnames, leaving the tools running for the bench's other sites; BENCH/all drops every site's route without stopping the containers.
 
@@ -5926,7 +5926,7 @@ fmx tools disable mybench/all
 $ fmx tools status BENCH [OPTIONS]
 ```
 
-Report whether admin tools are configured, whether they are enabled, and which sites route to them.
+Report whether admin tools are configured, whether they are enabled, and which sites route to them
 
 ### Examples [#examples_2]
 
@@ -5971,9 +5971,9 @@ $ fmx telemetry COMMAND [ARGS]...
 
 | Command | Description |
 |---|---|
-| [`fmx telemetry enable`](#fmx-telemetry-enable) | Turn on APM reporting for a bench. |
-| [`fmx telemetry disable`](#fmx-telemetry-disable) | Turn off APM reporting for a bench. |
-| [`fmx telemetry status`](#fmx-telemetry-status) | Report which APM providers are configured on a bench and whether they are reporting. |
+| [`fmx telemetry enable`](#fmx-telemetry-enable) | Turn on APM reporting for a bench |
+| [`fmx telemetry disable`](#fmx-telemetry-disable) | Turn off APM reporting for a bench |
+| [`fmx telemetry status`](#fmx-telemetry-status) | Report which APM providers are configured on a bench and whether they are reporting |
 
 ## `fmx telemetry enable` [#fmx-telemetry-enable]
 
@@ -5983,7 +5983,7 @@ $ fmx telemetry COMMAND [ARGS]...
 $ fmx telemetry enable BENCH PROVIDER [OPTIONS]
 ```
 
-Turn on APM reporting for a bench.
+Turn on APM reporting for a bench
 
 The license key is recorded in bench_config.toml and passed to the agent through the container environment, so a key rotation is just this command again with the new key.
 
@@ -6047,7 +6047,7 @@ fmx telemetry enable mybench newrelic --force-config
 $ fmx telemetry disable BENCH PROVIDER [OPTIONS]
 ```
 
-Turn off APM reporting for a bench.
+Turn off APM reporting for a bench
 
 The web process is recreated without the agent, and the provider's license key is removed from the compose file. Nothing on disk is deleted: the recorded key stays in bench_config.toml and the agent's config file keeps your tuning, so re-enabling needs no arguments. Sweep an orphaned agent config with fmx prune.
 
@@ -6095,7 +6095,7 @@ fmx telemetry disable otherbench newrelic
 $ fmx telemetry status BENCH [OPTIONS]
 ```
 
-Report which APM providers are configured on a bench and whether they are reporting.
+Report which APM providers are configured on a bench and whether they are reporting
 
 A provider needs both a stored license key and the enabled flag to report; either alone is shown as not reporting, because the web process falls back to plain Gunicorn.
 
@@ -6142,8 +6142,8 @@ $ fmx jobs COMMAND [ARGS]...
 
 | Command | Description |
 |---|---|
-| [`fmx jobs pause`](#fmx-jobs-pause) | Suspend a bench's background job processing until 'fmx jobs resume' runs. |
-| [`fmx jobs resume`](#fmx-jobs-resume) | Lift a pause set by 'fmx jobs pause': RQ starts handing out new jobs again. |
+| [`fmx jobs pause`](#fmx-jobs-pause) | Suspend a bench's background job processing until 'fmx jobs resume' runs |
+| [`fmx jobs resume`](#fmx-jobs-resume) | Lift a pause set by 'fmx jobs pause': RQ starts handing out new jobs again |
 
 ## `fmx jobs pause` [#fmx-jobs-pause]
 
@@ -6153,7 +6153,7 @@ $ fmx jobs COMMAND [ARGS]...
 $ fmx jobs pause BENCH [OPTIONS]
 ```
 
-Suspend a bench's background job processing until 'fmx jobs resume' runs.
+Suspend a bench's background job processing until 'fmx jobs resume' runs
 
 Nothing already running is interrupted -- suspending only blocks new jobs from starting. Frappe's scheduler, emails and backups all go through this same queue, so all of them stop too. The pause is recorded on the bench and survives 'fmx stop'/'fmx start'; 'fmx info' shows it until 'fmx jobs resume' lifts it.
 
@@ -6201,7 +6201,7 @@ fmx jobs pause mybench --no-drain
 $ fmx jobs resume BENCH [OPTIONS]
 ```
 
-Lift a pause set by 'fmx jobs pause': RQ starts handing out new jobs again.
+Lift a pause set by 'fmx jobs pause': RQ starts handing out new jobs again
 
 ### Examples [#examples_1]
 
@@ -6240,7 +6240,7 @@ Source: `docs/lookup/commands/ngrok.mdx`
 $ fmx ngrok BENCH(/DOMAIN) [OPTIONS]
 ```
 
-Expose a running bench on a public ngrok URL.
+Expose a running bench on a public ngrok URL
 
 The tunnel rewrites the Host header on every request, so it reaches exactly one of the bench's hostnames: fmx ngrok BENCH/DOMAIN reaches that one, and a bare fmx ngrok BENCH reaches the bench's primary site. A bench serving several sites needs the domain named, because one tunnel cannot answer for all of them.
 
@@ -6302,8 +6302,8 @@ $ fmx auth COMMAND [ARGS]...
 | Command | Description |
 |---|---|
 | [`fmx auth enable`](#fmx-auth-enable) | Put an HTTP basic auth prompt in front of a bench: the site, the admin tools, or both. Basic auth sends credentials base64-encoded over plain HTTP, not encrypted, so a surface with no TLS certificate is refused unless --insecure is passed -- every bench a plain 'fmx create' makes serves a '.localhost' hostname with no certificate, so a default dev bench hits this refusal. |
-| [`fmx auth disable`](#fmx-auth-disable) | Stop a surface asking for a password, keeping the credentials for later. |
-| [`fmx auth status`](#fmx-auth-status) | Report which surfaces are protected, with the credentials and allow lists while a surface is protected. |
+| [`fmx auth disable`](#fmx-auth-disable) | Stop a surface asking for a password, keeping the credentials for later |
+| [`fmx auth status`](#fmx-auth-status) | Report which surfaces are protected, with the credentials and allow lists while a surface is protected |
 
 ## `fmx auth enable` [#fmx-auth-enable]
 
@@ -6387,7 +6387,7 @@ fmx auth enable mybench --web --allow-path /api/method/payment_webhook
 $ fmx auth disable BENCH(/SITE) [OPTIONS]
 ```
 
-Stop a surface asking for a password, keeping the credentials for later.
+Stop a surface asking for a password, keeping the credentials for later
 
 --web and --tools select which surfaces this acts on, and naming one says nothing about the other: 'fmx auth disable BENCH --web' leaves the admin tools prompting. Naming neither acts on both.
 
@@ -6434,7 +6434,7 @@ fmx auth disable mybench/b.example.com
 $ fmx auth status BENCH(/SITE) [OPTIONS]
 ```
 
-Report which surfaces are protected, with the credentials and allow lists while a surface is protected.
+Report which surfaces are protected, with the credentials and allow lists while a surface is protected
 
 Writes nothing. A site with no auth of its own follows the bench, and is reported as inherited.
 
@@ -6480,8 +6480,8 @@ $ fmx maintenance COMMAND [ARGS]...
 | Command | Description |
 |---|---|
 | [`fmx maintenance enable`](#fmx-maintenance-enable) | Put a bench's domains, aliases included, behind a maintenance page. Confirms before taking the domains down; a non-interactive run (no terminal attached, e.g. a script) refuses with "Cannot prompt in non-interactive mode" unless --yes is passed. |
-| [`fmx maintenance disable`](#fmx-maintenance-disable) | Take the addressed domains out of maintenance and serve them again. |
-| [`fmx maintenance status`](#fmx-maintenance-status) | Report maintenance state per domain, with the bypass URL. |
+| [`fmx maintenance disable`](#fmx-maintenance-disable) | Take the addressed domains out of maintenance and serve them again |
+| [`fmx maintenance status`](#fmx-maintenance-status) | Report maintenance state per domain, with the bypass URL |
 
 ## `fmx maintenance enable` [#fmx-maintenance-enable]
 
@@ -6551,7 +6551,7 @@ fmx maintenance enable mybench --message 'Back at 17:00 UTC' --retry-after 1800
 $ fmx maintenance disable BENCH(/SITE) [OPTIONS]
 ```
 
-Take the addressed domains out of maintenance and serve them again.
+Take the addressed domains out of maintenance and serve them again
 
 A bare bench name covers every domain it serves; BENCH/SITE covers that one site's own name and its aliases, leaving the bench's other sites as they are.
 
@@ -6586,7 +6586,7 @@ fmx maintenance disable mybench/shop.example.com
 $ fmx maintenance status BENCH(/SITE) [OPTIONS]
 ```
 
-Report maintenance state per domain, with the bypass URL.
+Report maintenance state per domain, with the bypass URL
 
 Writes nothing. Without a bench, lists every domain currently in maintenance across every bench.
 
@@ -6641,11 +6641,11 @@ $ fmx ssl COMMAND [ARGS]...
 
 | Command | Description |
 |---|---|
-| [`fmx ssl renew`](#fmx-ssl-renew) | Renew SSL certificates before they expire. |
-| [`fmx ssl list`](#fmx-ssl-list) | List SSL certificates with their expiry and renewal status. |
-| [`fmx ssl add`](#fmx-ssl-add) | Issue or import an SSL certificate for a domain and point nginx at it. |
-| [`fmx ssl remove`](#fmx-ssl-remove) | Delete an SSL certificate and go back to serving the domain over plain HTTP. |
-| [`fmx ssl acme-sh`](#fmx-ssl-acme-sh) | Run the bundled acme.sh directly, against fmx's certificate home. |
+| [`fmx ssl renew`](#fmx-ssl-renew) | Renew SSL certificates before they expire |
+| [`fmx ssl list`](#fmx-ssl-list) | List SSL certificates with their expiry and renewal status |
+| [`fmx ssl add`](#fmx-ssl-add) | Issue or import an SSL certificate for a domain and point nginx at it |
+| [`fmx ssl remove`](#fmx-ssl-remove) | Delete an SSL certificate and go back to serving the domain over plain HTTP |
+| [`fmx ssl acme-sh`](#fmx-ssl-acme-sh) | Run the bundled acme.sh directly, against fmx's certificate home |
 | [`fmx ssl dns-config`](#fmx-ssl-dns-config) | Store DNS provider credentials for DNS-01 challenges. |
 | [`fmx ssl ca`](#fmx-ssl-ca) | Inspect, install or remove fmx's dev CA in this host's trust stores. |
 
@@ -6657,7 +6657,7 @@ $ fmx ssl COMMAND [ARGS]...
 $ fmx ssl renew BENCH(/DOMAIN)|all [OPTIONS]
 ```
 
-Renew SSL certificates before they expire.
+Renew SSL certificates before they expire
 
 Renews every certificate of one bench by default, or a single one when the address names a domain. 'all' covers every bench, and --standalone switches to the external Docker project domains.
 
@@ -6727,7 +6727,7 @@ fmx ssl renew mybench/example.com --force
 $ fmx ssl list BENCH|all [OPTIONS]
 ```
 
-List SSL certificates with their expiry and renewal status.
+List SSL certificates with their expiry and renewal status
 
 Lists one bench by default, including its domains that have no certificate yet. The bench argument is required: name one, or pass 'all' to list every bench and the external domains together. --standalone lists only the external Docker project domains.
 
@@ -6773,7 +6773,7 @@ fmx ssl list --standalone
 $ fmx ssl add BENCH(/DOMAIN) [OPTIONS]
 ```
 
-Issue or import an SSL certificate for a domain and point nginx at it.
+Issue or import an SSL certificate for a domain and point nginx at it
 
 Bench mode takes a bench name and one of its configured domains (add new ones with fmx domain add BENCH DOMAIN). Naming just the bench offers its domains to pick from, but only with an interactive terminal attached; a script or a --json run must name BENCH/DOMAIN, or BENCH/all for every domain the bench serves. --standalone issues for an external Docker project instead.
 
@@ -6872,7 +6872,7 @@ fmx ssl add mybench/example.com --challenge dns01 --dns-provider acct-b
 $ fmx ssl remove BENCH(/DOMAIN) [OPTIONS]
 ```
 
-Delete an SSL certificate and go back to serving the domain over plain HTTP.
+Delete an SSL certificate and go back to serving the domain over plain HTTP
 
 Naming just the bench offers the domains it serves to pick from. Asks for confirmation unless you pass --yes. --standalone deletes an external Docker project's certificate and nginx config instead of a bench's.
 
@@ -6923,7 +6923,7 @@ fmx ssl remove example.com --standalone
 $ fmx ssl acme-sh
 ```
 
-Run the bundled acme.sh directly, against fmx's certificate home.
+Run the bundled acme.sh directly, against fmx's certificate home
 
 An escape hatch for inspection and recovery. fmx does not see what you change this way, so use fmx ssl add, renew and remove for normal work.
 
@@ -6969,7 +6969,7 @@ $ fmx ssl dns-config COMMAND [ARGS]...
 
 | Command | Description |
 |---|---|
-| [`fmx ssl dns-config cloudflare`](#fmx-ssl-dns-config-cloudflare) | Store Cloudflare API credentials for DNS-01 certificate issuance. |
+| [`fmx ssl dns-config cloudflare`](#fmx-ssl-dns-config-cloudflare) | Store Cloudflare API credentials for DNS-01 certificate issuance |
 
 ### `fmx ssl dns-config cloudflare` [#fmx-ssl-dns-config-cloudflare]
 
@@ -6979,7 +6979,7 @@ $ fmx ssl dns-config COMMAND [ARGS]...
 $ fmx ssl dns-config cloudflare BENCH [OPTIONS]
 ```
 
-Store Cloudflare API credentials for DNS-01 certificate issuance.
+Store Cloudflare API credentials for DNS-01 certificate issuance
 
 Credentials are global; pass a bench name to override them for that bench alone. An API token needs Zone > DNS > Edit, created at https://dash.cloudflare.com/profile/api-tokens
 
@@ -7060,9 +7060,9 @@ $ fmx ssl ca COMMAND [ARGS]...
 
 | Command | Description |
 |---|---|
-| [`fmx ssl ca status`](#fmx-ssl-ca-status) | Show fmx's dev CA and every trust store on this host that currently trusts it. |
-| [`fmx ssl ca install`](#fmx-ssl-ca-install) | Install fmx's dev CA into this host's OS and browser trust stores. |
-| [`fmx ssl ca remove`](#fmx-ssl-ca-remove) | Remove fmx's dev CA from every trust store on this host that has it. |
+| [`fmx ssl ca status`](#fmx-ssl-ca-status) | Show fmx's dev CA and every trust store on this host that currently trusts it |
+| [`fmx ssl ca install`](#fmx-ssl-ca-install) | Install fmx's dev CA into this host's OS and browser trust stores |
+| [`fmx ssl ca remove`](#fmx-ssl-ca-remove) | Remove fmx's dev CA from every trust store on this host that has it |
 
 ### `fmx ssl ca status` [#fmx-ssl-ca-status]
 
@@ -7072,7 +7072,7 @@ $ fmx ssl ca COMMAND [ARGS]...
 $ fmx ssl ca status [OPTIONS]
 ```
 
-Show fmx's dev CA and every trust store on this host that currently trusts it.
+Show fmx's dev CA and every trust store on this host that currently trusts it
 
 Each store is asked directly (the keychain, the system CA directories, each browser's NSS database), never the .installed marker fmx writes next to the CA: that marker records only that one install once succeeded, not where, and not whether it is still there. A CA fmx believes it installed but no store actually holds is the case this command exists to surface, and `fmx ssl ca install` is the fix.
 
@@ -7107,7 +7107,7 @@ fmx ssl ca status --json
 $ fmx ssl ca install
 ```
 
-Install fmx's dev CA into this host's OS and browser trust stores.
+Install fmx's dev CA into this host's OS and browser trust stores
 
 fmx installs the CA by itself the first time it issues a dev certificate, and only once. This command is the way back when that one attempt did not stick or no longer covers everything: a sudo prompt that was declined, a browser profile created afterwards, a restored machine. It is safe to run repeatedly.
 
@@ -7131,7 +7131,7 @@ fmx ssl ca install
 $ fmx ssl ca remove [OPTIONS]
 ```
 
-Remove fmx's dev CA from every trust store on this host that has it.
+Remove fmx's dev CA from every trust store on this host that has it
 
 Certificates signed by this CA stop being trusted the moment it is removed, so every dev bench served over https will warn until the CA is installed again. Nothing else is affected: the certificates themselves, the benches and their data are untouched.
 
@@ -7175,7 +7175,7 @@ Source: `docs/lookup/commands/bake.mdx`
 $ fmx bake BENCH [OPTIONS]
 ```
 
-Build a bench's apps (or --apps/--config) into an app image for fmx switch or fmx create --runtime image.
+Build a bench's apps (or --apps/--config) into an app image for fmx switch or fmx create --runtime image
 
 Baking only builds. The image is always loaded into the local daemon and pushed when asked, but an image-runtime bench keeps serving its current tag until fmx switch deploys the new one. A mount bench cannot switch to a bake at all, since runtime is fixed at create time, so its image is for seeding a new bench with fmx create --runtime image. Each bake also builds the matching &lt;repo>-nginx:&lt;tag> assets image, and a push sends both.
 
@@ -7279,7 +7279,7 @@ Source: `docs/lookup/commands/switch.mdx`
 $ fmx switch BENCH IMAGE [OPTIONS]
 ```
 
-Switch a bench to an already-built image, or roll back.
+Switch a bench to an already-built image, or roll back
 
 A switch is not just an image change. By default it takes a database backup, raises a maintenance page for the schema-changing steps, and runs bench migrate against the new image, so plan for the site to be briefly unavailable. Each of those is a \[switch] config key and can be turned off there.
 
@@ -7397,7 +7397,7 @@ Source: `docs/lookup/commands/prune.mdx`
 $ fmx prune BENCH [OPTIONS]
 ```
 
-Reclaim this bench's disk: old deploy releases, old backup sessions, oversized logs.
+Reclaim this bench's disk: old deploy releases, old backup sessions, oversized logs
 
 Plan-first: the full plan (every path that would be touched) is printed, then one confirmation covers it; a bare Enter aborts, --yes skips the question, --dry-run stops after the plan. Runs all three categories by default; narrow with --only. Retention comes from the \[prune] table (bench overriding host) and \[switch].keep_releases; flags override for one run. Log rotation copies to &lt;name>.log.&lt;timestamp>.gz and truncates the live file in place, because the writing processes hold it open. Nothing in fmx cleans up on its own: this command (and fmx services prune for the host tier) is the only trigger.
 
@@ -7465,14 +7465,14 @@ $ fmx services COMMAND [ARGS]...
 
 | Command | Description |
 |---|---|
-| [`fmx services info`](#fmx-services-info) | Show this host: fmx's version and paths, the services every bench shares, and how many benches sit on them. |
-| [`fmx services migrate`](#fmx-services-migrate) | Bring fmx's global services & configuration up to the current version. |
-| [`fmx services start`](#fmx-services-start) | Start the global services shared by every bench. |
-| [`fmx services stop`](#fmx-services-stop) | Stop the global services shared by every bench. |
-| [`fmx services restart`](#fmx-services-restart) | Restart the global services shared by every bench. |
-| [`fmx services shell`](#fmx-services-shell) | Open a bash shell in one of the global service containers. |
-| [`fmx services ports`](#fmx-services-ports) | Publish the global proxy on different host ports, so fmx can share a machine with another web server. |
-| [`fmx services prune`](#fmx-services-prune) | Reclaim the host tier's disk: fmx's own backup sessions, engine-upgrade rollback volumes, the shared services' logs, and leaked run containers. |
+| [`fmx services info`](#fmx-services-info) | Show this host: fmx's version and paths, the services every bench shares, and how many benches sit on them |
+| [`fmx services migrate`](#fmx-services-migrate) | Bring fmx's global services & configuration up to the current version |
+| [`fmx services start`](#fmx-services-start) | Start the global services shared by every bench |
+| [`fmx services stop`](#fmx-services-stop) | Stop the global services shared by every bench |
+| [`fmx services restart`](#fmx-services-restart) | Restart the global services shared by every bench |
+| [`fmx services shell`](#fmx-services-shell) | Open a bash shell in one of the global service containers |
+| [`fmx services ports`](#fmx-services-ports) | Publish the global proxy on different host ports, so fmx can share a machine with another web server |
+| [`fmx services prune`](#fmx-services-prune) | Reclaim the host tier's disk: fmx's own backup sessions, engine-upgrade rollback volumes, the shared services' logs, and leaked run containers |
 | [`fmx services trusted-proxies`](#fmx-services-trusted-proxies) | Which proxies in front of fmx may speak for the client. |
 
 ## `fmx services info` [#fmx-services-info]
@@ -7483,7 +7483,7 @@ $ fmx services COMMAND [ARGS]...
 $ fmx services info [OPTIONS]
 ```
 
-Show this host: fmx's version and paths, the services every bench shares, and how many benches sit on them.
+Show this host: fmx's version and paths, the services every bench shares, and how many benches sit on them
 
 The card shows live container state, the root database credentials, the ports the proxy publishes on, and which proxies in front of it are trusted. The root database password is printed in cleartext. It belongs to the mariadb container every bench shares, which is why it is on this card and not on any bench's fmx info.
 
@@ -7518,7 +7518,7 @@ fmx services info --json --fields benches
 $ fmx services migrate [OPTIONS]
 ```
 
-Bring fmx's global services & configuration up to the current version.
+Bring fmx's global services & configuration up to the current version
 
 This is the host-wide half of a migration: the shared services every bench depends on (mariadb, nginx-proxy) and fmx's own configuration. Benches are never migrated here; fmx migrate refuses to run while this half is behind, so after a CLI update this command comes first.
 
@@ -7578,7 +7578,7 @@ fmx services migrate --on-failure halt
 $ fmx services start SERVICE_NAME
 ```
 
-Start the global services shared by every bench.
+Start the global services shared by every bench
 
 ### Examples [#examples_2]
 
@@ -7608,7 +7608,7 @@ fmx services start mariadb
 $ fmx services stop SERVICE_NAME
 ```
 
-Stop the global services shared by every bench.
+Stop the global services shared by every bench
 
 Every bench is reached through nginx-proxy and keeps its data in mariadb, so stopping these leaves the bench containers running but unreachable and without a database.
 
@@ -7642,7 +7642,7 @@ fmx services stop all
 $ fmx services restart SERVICE_NAME [OPTIONS]
 ```
 
-Restart the global services shared by every bench.
+Restart the global services shared by every bench
 
 Every bench is reached through nginx-proxy and keeps its data in mariadb, so restarting these is a brief outage for every bench on this host. In place by default: the container is restarted, never recreated, so a newly pulled image or an edited compose file is not picked up -- pass --recreate for that.
 
@@ -7688,7 +7688,7 @@ fmx services restart nginx-proxy --recreate
 $ fmx services shell SERVICE_NAME [OPTIONS]
 ```
 
-Open a bash shell in one of the global service containers.
+Open a bash shell in one of the global service containers
 
 ### Examples [#examples_5]
 
@@ -7724,7 +7724,7 @@ fmx services shell nginx-proxy
 $ fmx services ports [OPTIONS]
 ```
 
-Publish the global proxy on different host ports, so fmx can share a machine with another web server.
+Publish the global proxy on different host ports, so fmx can share a machine with another web server
 
 Only the HOST side moves: the proxy keeps listening on 80 and 443 inside its container, because every bench resolves its own domains to that address and a site's server-side calls to itself would otherwise stop working. Redirects fmx writes pick the new port up from one generated file.
 
@@ -7773,7 +7773,7 @@ fmx services ports --http 80 --https 443
 $ fmx services prune [OPTIONS]
 ```
 
-Reclaim the host tier's disk: fmx's own backup sessions, engine-upgrade rollback volumes, the shared services' logs, and leaked run containers.
+Reclaim the host tier's disk: fmx's own backup sessions, engine-upgrade rollback volumes, the shared services' logs, and leaked run containers
 
 Plan-first: the full plan (every path that would be touched) is printed, then one confirmation covers it; a bare Enter aborts, --yes skips the question, --dry-run stops after the plan. Covers ~/frappe/backups (migration sessions and services_&lt;date> wholesale backups), engine-upgrade rollback-ladder volumes, the shared services' log files, and `docker compose run` containers a killed CLI left running under the services directory. Retention comes from the \[prune] table in fm_config.toml; flags override for one run. fm.log is not touched: it rotates itself. A live engine-upgrade rollback marker protects its own session and volumes from this sweep. The bench tier has its own command, fmx prune BENCH.
 
@@ -7822,9 +7822,9 @@ $ fmx services trusted-proxies COMMAND [ARGS]...
 
 | Command | Description |
 |---|---|
-| [`fmx services trusted-proxies status`](#fmx-services-trusted-proxies-status) | Show which proxies this host trusts and what is read from them. |
-| [`fmx services trusted-proxies set`](#fmx-services-trusted-proxies-set) | Trust the proxies in front of fmx, so the visitor's address and scheme survive the hop. |
-| [`fmx services trusted-proxies clear`](#fmx-services-trusted-proxies-clear) | Trust nothing in front of fmx. |
+| [`fmx services trusted-proxies status`](#fmx-services-trusted-proxies-status) | Show which proxies this host trusts and what is read from them |
+| [`fmx services trusted-proxies set`](#fmx-services-trusted-proxies-set) | Trust the proxies in front of fmx, so the visitor's address and scheme survive the hop |
+| [`fmx services trusted-proxies clear`](#fmx-services-trusted-proxies-clear) | Trust nothing in front of fmx |
 
 ### `fmx services trusted-proxies status` [#fmx-services-trusted-proxies-status]
 
@@ -7834,7 +7834,7 @@ $ fmx services trusted-proxies COMMAND [ARGS]...
 $ fmx services trusted-proxies status [OPTIONS]
 ```
 
-Show which proxies this host trusts and what is read from them.
+Show which proxies this host trusts and what is read from them
 
 #### Examples [#examples_8]
 
@@ -7867,7 +7867,7 @@ fmx services trusted-proxies status --json
 $ fmx services trusted-proxies set [OPTIONS]
 ```
 
-Trust the proxies in front of fmx, so the visitor's address and scheme survive the hop.
+Trust the proxies in front of fmx, so the visitor's address and scheme survive the hop
 
 Trust only the ranges you actually sit behind: whatever you trust fully controls the client IP and the scheme that fmx, your logs and frappe go on to see. Anything arriving from any other address is judged on the connection itself, so a forged header changes nothing.
 
@@ -7924,7 +7924,7 @@ fmx services trusted-proxies set --local --json
 $ fmx services trusted-proxies clear [OPTIONS]
 ```
 
-Trust nothing in front of fmx.
+Trust nothing in front of fmx
 
 Use this whenever a front is removed: leaving its range trusted lets anyone reaching fmx directly claim to be any client, over any scheme.
 
@@ -8036,11 +8036,11 @@ $ fmx self COMMAND [ARGS]...
 
 | Command | Description |
 |---|---|
-| [`fmx self upgrade`](#fmx-self-upgrade) | Upgrade fmx to the latest release published on PyPI. |
-| [`fmx self update-images`](#fmx-self-update-images) | Pull the docker images fmx's stack runs on. |
-| [`fmx self stop`](#fmx-self-stop) | Stop every bench on this host, then the global services (nginx-proxy, mariadb). |
-| [`fmx self skill`](#fmx-self-skill) | Print fmx's agent skill as a single markdown file, frontmatter included. |
-| [`fmx self uninstall`](#fmx-self-uninstall) | Remove everything fmx put on this host: benches, shared services, its own files, and its dev CA. |
+| [`fmx self upgrade`](#fmx-self-upgrade) | Upgrade fmx to the latest release published on PyPI |
+| [`fmx self update-images`](#fmx-self-update-images) | Pull the docker images fmx's stack runs on |
+| [`fmx self stop`](#fmx-self-stop) | Stop every bench on this host, then the global services (nginx-proxy, mariadb) |
+| [`fmx self skill`](#fmx-self-skill) | Print fmx's agent skill as a single markdown file, frontmatter included |
+| [`fmx self uninstall`](#fmx-self-uninstall) | Remove everything fmx put on this host: benches, shared services, its own files, and its dev CA |
 
 ## `fmx self upgrade` [#fmx-self-upgrade]
 
@@ -8050,7 +8050,7 @@ $ fmx self COMMAND [ARGS]...
 $ fmx self upgrade [OPTIONS]
 ```
 
-Upgrade fmx to the latest release published on PyPI.
+Upgrade fmx to the latest release published on PyPI
 
 An install already ahead of PyPI, such as a dev or pre-release build, is reported as up to date and left alone: fmx is never downgraded under benches whose on-disk state a newer fmx wrote.
 
@@ -8080,7 +8080,7 @@ fmx self upgrade --yes
 $ fmx self update-images [OPTIONS]
 ```
 
-Pull the docker images fmx's stack runs on.
+Pull the docker images fmx's stack runs on
 
 Replaces your local fmx images with the published ones, including any you built or loaded yourself.
 
@@ -8120,7 +8120,7 @@ fmx self update-images --check
 $ fmx self stop [OPTIONS]
 ```
 
-Stop every bench on this host, then the global services (nginx-proxy, mariadb).
+Stop every bench on this host, then the global services (nginx-proxy, mariadb)
 
 Nothing fmx manages is left running unless you narrow the blast radius with --benches-only or --global-only.
 
@@ -8165,7 +8165,7 @@ fmx self stop --benches-only
 $ fmx self skill
 ```
 
-Print fmx's agent skill as a single markdown file, frontmatter included.
+Print fmx's agent skill as a single markdown file, frontmatter included
 
 Pipe it straight into a skill directory your coding agent reads, such as .claude/skills/fmx/SKILL.md: the YAML frontmatter at the top is part of the contract, not a preamble to strip, and a harness that never sees it will not load the file.
 
@@ -8187,7 +8187,7 @@ fmx self skill > .claude/skills/fmx/SKILL.md
 $ fmx self uninstall [OPTIONS]
 ```
 
-Remove everything fmx put on this host: benches, shared services, its own files, and its dev CA.
+Remove everything fmx put on this host: benches, shared services, its own files, and its dev CA
 
 This destroys every bench and every database in fmx's own mariadb and postgres, with no undo and no backup taken. A schema on a database server fmx does not own is never touched, and neither is any data outside the four tiers below.
 
@@ -11739,7 +11739,7 @@ This is the 1.0.0 cycle. Version 0.21.0 was never published: its work ships here
 - **delete:** `fmx delete BENCH --delete-baked-images` removes the images `fmx bake` built from that bench, which nothing else could. A baked app image is several gigabytes with a half-gigabyte nginx companion beside it, and once the bench is gone no fmx command can find either again: a test host had six of its eight image sets belonging to benches that no longer existed. The flag is its own, never answered by `--yes`, because destroying a build artifact is a decision rather than permission to proceed. Ownership is asked of the docker daemon, not guessed from the name: `fmx bake` now stamps `fm.bench` beside the `fm.baked` it already wrote, and the nginx companion is read from the `fm.nginx.image` label recorded on the app image rather than rebuilt from its name, so a companion named with `--nginx-image` is still found. An image another bench runs, was seeded from with `--apps-from`, or builds on as its base is never touched, and a neighbouring bench whose config cannot be read stops every removal rather than risking one. Images baked before this release carry no owner and are left alone
 - **cli:** Four more commands answer `--json` with the fact the NEXT command needs, which is the test each had to pass: a payload that only says "it worked" is what the exit code already said. `fmx bake` returns the image it built, its nginx companion, the registry digest when it was pushed, and the command to run on it -- the tag used to be readable only by finding "Baked image:" in six minutes of build output, which made bake and switch unscriptable together. `fmx jobs pause` returns whether in-flight work actually drained (false under `--no-drain`, which is the go/no-go an agent pauses to learn), when the pause was recorded, and the workers it stopped; `fmx jobs resume` says whether it lifted a recorded pause or a leftover from a killed command. `fmx maintenance enable` returns the domains now showing the page and the bypass URL that gets past it, the same URL it already prints for a person to copy. The no-answer cases answer too: an already-paused bench and a bench that was never paused each return a document, because empty stdout on a `--json` run cannot be told apart from a command that printed nothing
 - **cli:** The five verbs a blind trial actually lost calls to now answer as data. `fmx services ports` says whether it APPLIED the ports or only wrote the setting -- on a running host it recreates the proxy, which is an outage, and an exit code is one bit where that is a two-state fact plus the ports now live. `fmx tools enable` returns the URL of each tool it routed, built from the same formula `fmx info` uses, so an agent stops reconstructing it from a path and a domain found elsewhere. `fmx tools disable` names what it stopped. `fmx telemetry enable` and `disable` return whether it is on and whether a licence key is recorded -- never the key. `fmx services trusted-proxies set` returns the ranges it actually resolved and wrote, which it previously computed and dropped, so `--local` says `10.3.0.1/32` rather than "1 range(s)". Two fields were deliberately NOT added: `proxy_recreated`, which in that command is the same fact as `applied`, and `containers_removed`, because disable stops containers and never removes them, so the honest answer is to say what was stopped
-- **output:** A long wait says what it is waiting for and how long it may take. Every command opened with a spinner reading `Working` while fmx checked the Docker daemon and its shared services, then sat on one unchanging head through the slowest part of the job, so an operator watching `fmx stop` saw four seconds of nothing and then a line that never moved again for the length of a worker drain. Measured on a bench rather than reasoned about. The preflight now names its phases, `stop` and `start` print their first line before resolving the bench instead of after, and any step outliving two seconds grows a live counter carrying the deadline it will give up at (`Draining RQ workers · 18s/120s`, `Stopping bench services · 4s/10s each`). The counter is computed as each frame is drawn rather than written into the head, so it keeps moving while fmx is blocked inside Docker or a container exec, which is exactly when a frozen line reads as a hang. The same audit covered every other command that waits: `fmx switch` set progress text but never opened a spinner for it to render into, so an entire deploy -- image pulls, per-site migrations, the rolling swap -- drew NOTHING on a terminal; `fmx migrate` and `fmx services migrate` entered the guard before the spinner, draining every bench's queue with a blank screen; `fmx ssl add` closed its spinner before a sixty-second wait on the proxy, so the command looked finished while it was still working, and its five-minute DNS wait sat under a head about adding a certificate; `create` and `restart` ran the proxy wait under the label of the nginx check that had already passed; and a migration checklist lost the counter entirely, which is where the longest waits in fmx live. One deadline was simply wrong: the supervisord wait quoted half the real figure, in the head AND in the error raised when it gave up, because that number counts retries that sleep two seconds each -- so an image bench claiming a 600s limit was really waiting twenty minutes The same audit, re-run as a question to the whole command tree rather than a list of commands, found six more carrying the identical defect: `bake`, `delete`, `domain add`, `domain remove`, `jobs pause` and `telemetry enable`/`disable` each named their stages and none opened a spinner, so a build, a delete or a drain drew nothing. The four left alone are deliberate: `compose` and `ssl acme.sh` relay a child process's own output, which a spinner would fight, and `services info` and the update planner do not wait on anything. A streamed child's own output was the other half of the same complaint, and it was already being shown under the spinner -- badly. A child that draws a progress bar redraws ONE line with carriage returns, which the reader split exactly as newlines, so one 45-second step arrived as 723 near-identical rows; and each row is rendered without wrapping, so the only part that moves, the bar fill and the percentage, was truncated off the right edge. An operator watched four frozen copies of `[=` for the whole step, which is the hang this work set out to remove. Redraws of one line now replace that line instead of stacking beneath it, and an over-long row keeps its END rather than its start: measured on a terminal, the same bar draws 17 distinct percentages on a single row where it used to draw one character 51 times. Lines with no stable label in front of the moving part are never collapsed, so separate events keep their own rows. `docker pull` stays as it is and deliberately: fmx runs docker through a pipe, docker suppresses its progress chrome when it cannot see a terminal, and a 2.25GB pull measured ZERO bytes of output for 22 seconds and then every status line at once -- so the elapsed counter is the only honest signal there until someone decides a pseudo-terminal is worth its own risks. With the bar fixed, the one child worth hearing from was unmuted: `bench migrate` during a deploy, the longest wait fmx has, whose output went to the migrate log and never to the screen. It now streams under the spinner while that log keeps every line, because the compose layer tees a streamed run rather than choosing between the two. Measured on a migrating switch: `Migrating <site>` and its orphan-cleanup lines on screen, 411 lines still in the log, exit 0. The other suppressed children stay suppressed on purpose -- 49 of them have their output PARSED by fmx, where rendering it would be meaningless or would corrupt the read, and most of the rest are dumps and copies that print nothing at all while they run. One-clause messages also stop ending in a full stop, which nothing else fmx prints does: `Cancelled`, `Aborted; nothing touched`, `Nothing was changed`, `CNAME record not found` and 39 more now read like the `⚡ Stopped bench services` lines beside them. A message of two or more sentences keeps every period it has, because stripping only the last one makes it wrong, and the style ratchet drops from 56 to 13 to record what is left rather than a debt nobody is paying.
+- **output:** A long wait says what it is waiting for and how long it may take. Every command opened with a spinner reading `Working` while fmx checked the Docker daemon and its shared services, then sat on one unchanging head through the slowest part of the job, so an operator watching `fmx stop` saw four seconds of nothing and then a line that never moved again for the length of a worker drain. Measured on a bench rather than reasoned about. The preflight now names its phases, `stop` and `start` print their first line before resolving the bench instead of after, and any step outliving two seconds grows a live counter carrying the deadline it will give up at (`Draining RQ workers · 18s/120s`, `Stopping bench services · 4s/10s each`). The counter is computed as each frame is drawn rather than written into the head, so it keeps moving while fmx is blocked inside Docker or a container exec, which is exactly when a frozen line reads as a hang. The same audit covered every other command that waits: `fmx switch` set progress text but never opened a spinner for it to render into, so an entire deploy -- image pulls, per-site migrations, the rolling swap -- drew NOTHING on a terminal; `fmx migrate` and `fmx services migrate` entered the guard before the spinner, draining every bench's queue with a blank screen; `fmx ssl add` closed its spinner before a sixty-second wait on the proxy, so the command looked finished while it was still working, and its five-minute DNS wait sat under a head about adding a certificate; `create` and `restart` ran the proxy wait under the label of the nginx check that had already passed; and a migration checklist lost the counter entirely, which is where the longest waits in fmx live. One deadline was simply wrong: the supervisord wait quoted half the real figure, in the head AND in the error raised when it gave up, because that number counts retries that sleep two seconds each -- so an image bench claiming a 600s limit was really waiting twenty minutes The same audit, re-run as a question to the whole command tree rather than a list of commands, found six more carrying the identical defect: `bake`, `delete`, `domain add`, `domain remove`, `jobs pause` and `telemetry enable`/`disable` each named their stages and none opened a spinner, so a build, a delete or a drain drew nothing. The four left alone are deliberate: `compose` and `ssl acme.sh` relay a child process's own output, which a spinner would fight, and `services info` and the update planner do not wait on anything. A streamed child's own output was the other half of the same complaint, and it was already being shown under the spinner -- badly. A child that draws a progress bar redraws ONE line with carriage returns, which the reader split exactly as newlines, so one 45-second step arrived as 723 near-identical rows; and each row is rendered without wrapping, so the only part that moves, the bar fill and the percentage, was truncated off the right edge. An operator watched four frozen copies of `[=` for the whole step, which is the hang this work set out to remove. Redraws of one line now replace that line instead of stacking beneath it, and an over-long row keeps its END rather than its start: measured on a terminal, the same bar draws 17 distinct percentages on a single row where it used to draw one character 51 times. Lines with no stable label in front of the moving part are never collapsed, so separate events keep their own rows. `docker pull` stays as it is and deliberately: fmx runs docker through a pipe, docker suppresses its progress chrome when it cannot see a terminal, and a 2.25GB pull measured ZERO bytes of output for 22 seconds and then every status line at once -- so the elapsed counter is the only honest signal there until someone decides a pseudo-terminal is worth its own risks. With the bar fixed, the one child worth hearing from was unmuted: `bench migrate` during a deploy, the longest wait fmx has, whose output went to the migrate log and never to the screen. It now streams under the spinner while that log keeps every line, because the compose layer tees a streamed run rather than choosing between the two. Measured on a migrating switch: `Migrating <site>` and its orphan-cleanup lines on screen, 411 lines still in the log, exit 0. The other suppressed children stay suppressed on purpose -- 49 of them have their output PARSED by fmx, where rendering it would be meaningless or would corrupt the read, and most of the rest are dumps and copies that print nothing at all while they run. One-clause messages also stop ending in a full stop, which nothing else fmx prints does: `Cancelled`, `Aborted; nothing touched`, `Nothing was changed`, `CNAME record not found` and 39 more now read like the `⚡ Stopped bench services` lines beside them. A message of two or more sentences keeps every period it has, because stripping only the last one makes it wrong, and the style ratchet drops from 56 to 13 to record what is left rather than a debt nobody is paying. The command summaries follow: 59 of the 62 lines in `fmx --help` lose a trailing full stop they did not share with anything else fmx prints, and the generated reference pages are regenerated from them. The three that keep it are genuinely two sentences (`migrate`, `auth enable`, `maintenance enable`), where the help pane shows only the first.
 - **switch:** A FAILED `fmx switch --json` says what state the bench is in, where it stopped, and what to run next. It carried a result on success only, so the one case a caller cannot anticipate -- a deploy that parked the bench half-migrated with a maintenance page up -- came back as a sentence written for a person and an exit code. The envelope now carries `details` beside the `error_type` and `exit_code` it already had: the outcome in the deploy engine's own vocabulary (succeeded, rolled_back, halted, aborted), whether the bench is parked, whether a maintenance page is still up, the stage it reached, which sites migrated, and the image the bench is actually running NOW -- which after a rollback is not the one that was asked for. A switch whose custom migrate command dies still has no per-site record (that is a known bug), so `sites_migrated` says so rather than fabricating the detail
 - **cli:** `--dry-run --json` returns the plan as data, on all nine commands that plan before they act. A plan is the one thing worth reading BEFORE acting -- it is the difference between "delete this bench" and "delete this bench, and that drops a database schema and nine gigabytes of images" -- and every one of these commands already computed it, then threw it away by printing it as sentences. Nothing came back on either machine channel: the dry run returned before emitting a document, and the event stream describes a run that HAPPENS, so a dry run that performs nothing has nothing to report. Now `fmx delete BENCH --dry-run --json` names the sites, each schema and whether fmx may drop it, the backups kept, and the images; `fmx update` names each setting with its before and its after; `fmx create` returns the resolved config that `--config` and the flags merged into; `fmx prune` and `fmx services prune` return each category with the paths it would remove and the bytes it would reclaim, raw rather than formatted, so a caller can compare them; `fmx migrate` and `fmx services migrate` return the migrations that would run, between which versions, against which benches; `fmx self uninstall` returns what would go AND what would be kept, which matters as much; and `fmx ssl ca remove` names the trust stores it would touch, in the same shape `fmx ssl ca status` already reports them. Every plan says what it is: `kind: "plan"` -- on dry-run documents only, since a real result needs no discriminator, so a reader branches on the document rather than on knowing which command produced it. `fmx create` answers `kind: "config"` instead, and deliberately -- nothing exists yet, so there is no before-and-after to list, and emitting it as a plan would mean inventing an action list create never computes. `fmx self uninstall` answers its REAL run too, with what went, whether docker was reachable and what could not be removed -- and a teardown that could not finish carries those same facts on the FAILURE envelope rather than reporting `ok: true` beside exit 1. Six of the nine had no `--json` at all and have it now, and `concepts` in `fmx --help --json` names the plan channel, `kind` and `details`, so a reader meets them at the start of a session rather than discovering them per command. The human path is unchanged for eight of the nine; `fmx delete`'s card, bench-wide and `BENCH/SITE` alike, now renders through `output_manager/plan.py`'s `Plan` off the SAME facts its `--json` twin reads -- the directory's size and the containers/workspace/certificates it takes with it on the bench-wide card, the schema's fate and its backup paths kept or deleted on the site-scoped one -- so the card and the document can no longer disagree about what a delete does (B139)
 - **switch:** `fmx switch` gains `--no-drain`: it suspends RQ immediately instead of waiting for in-flight jobs, and interrupts whatever is running -- before `bench migrate` starts on a migrating switch (the same SIGINT ladder `fmx restart --no-drain` uses), or when the swap replaces the containers on one that isn't. `[workers].drain = false` still skips the suspend entirely, unchanged

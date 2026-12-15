@@ -11,8 +11,8 @@ $ fmx auth COMMAND [ARGS]...
 | Command | Description |
 |---|---|
 | [`fmx auth enable`](#fmx-auth-enable) | Put an HTTP basic auth prompt in front of a bench: the site, the admin tools, or both. Basic auth sends credentials base64-encoded over plain HTTP, not encrypted, so a surface with no TLS certificate is refused unless --insecure is passed -- every bench a plain 'fmx create' makes serves a '.localhost' hostname with no certificate, so a default dev bench hits this refusal. |
-| [`fmx auth disable`](#fmx-auth-disable) | Stop a surface asking for a password, keeping the credentials for later. |
-| [`fmx auth status`](#fmx-auth-status) | Report which surfaces are protected, with the credentials and allow lists while a surface is protected. |
+| [`fmx auth disable`](#fmx-auth-disable) | Stop a surface asking for a password, keeping the credentials for later |
+| [`fmx auth status`](#fmx-auth-status) | Report which surfaces are protected, with the credentials and allow lists while a surface is protected |
 
 ## `fmx auth enable` [#fmx-auth-enable]
 
@@ -128,7 +128,7 @@ Protect the web surface on a bench without TLS anyway, and silence the same warn
 $ fmx auth disable BENCH(/SITE) [OPTIONS]
 ```
 
-Stop a surface asking for a password, keeping the credentials for later.
+Stop a surface asking for a password, keeping the credentials for later
 
 --web and --tools select which surfaces this acts on, and naming one says nothing about the other: 'fmx auth disable BENCH --web' leaves the admin tools prompting. Naming neither acts on both.
 
@@ -186,7 +186,7 @@ Act on the admin tools surface: /adminer/ and /mailpit/. Bench-wide, so it takes
 $ fmx auth status BENCH(/SITE) [OPTIONS]
 ```
 
-Report which surfaces are protected, with the credentials and allow lists while a surface is protected.
+Report which surfaces are protected, with the credentials and allow lists while a surface is protected
 
 Writes nothing. A site with no auth of its own follows the bench, and is reported as inherited.
 

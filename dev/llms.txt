@@ -72,31 +72,31 @@
 
 - [Reference](https://Xieyt.github.io/Frappe-Manager/dev/lookup/): Every fact fmx's behavior depends on: files on disk, locks, logs, migrations, configuration keys, and the containers it runs.
 - [Commands](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/): Every fmx command has a page here: arguments, options and worked examples.
-- [fmx create](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/create/): Create a new bench, or add a site to one that already exists.
-- [fmx start](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/start/): Start what is stopped, from the files as they are, and nothing else.
-- [fmx stop](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/stop/): Stop a bench's containers, admin tools and workers.
-- [fmx restart](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/restart/): Restart bench services: web and workers by default, redis and nginx on request.
-- [fmx delete](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/delete/): Delete a whole bench, or one site out of one.
-- [fmx reset](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/reset/): Destroy one site: drop its database and reinstall every app, losing all site data.
-- [fmx list](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/list/): List all benches with status, runtime, installed apps and deploy state.
-- [fmx info](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/info/): Show a bench's URL, credentials, apps, deploy history and live service state.
-- [fmx shell](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/shell/): Open a shell in one of a bench's containers, or run a command in it.
-- [fmx code](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/code/): Write fmx's VSCode devcontainer config into the bench's container, then launch VSCode and attach to it.
-- [fmx logs](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/logs/): Show a bench's web server log, or a container's log with --service.
-- [fmx compose](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/compose/): Run docker compose against a bench with all of its compose files already wired up.
-- [fmx update](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/update/): Change a bench's runtime, networking and site settings, showing the plan before it applies.
+- [fmx create](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/create/): Create a new bench, or add a site to one that already exists
+- [fmx start](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/start/): Start what is stopped, from the files as they are, and nothing else
+- [fmx stop](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/stop/): Stop a bench's containers, admin tools and workers
+- [fmx restart](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/restart/): Restart bench services: web and workers by default, redis and nginx on request
+- [fmx delete](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/delete/): Delete a whole bench, or one site out of one
+- [fmx reset](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/reset/): Destroy one site: drop its database and reinstall every app, losing all site data
+- [fmx list](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/list/): List all benches with status, runtime, installed apps and deploy state
+- [fmx info](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/info/): Show a bench's URL, credentials, apps, deploy history and live service state
+- [fmx shell](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/shell/): Open a shell in one of a bench's containers, or run a command in it
+- [fmx code](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/code/): Write fmx's VSCode devcontainer config into the bench's container, then launch VSCode and attach to it
+- [fmx logs](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/logs/): Show a bench's web server log, or a container's log with --service
+- [fmx compose](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/compose/): Run docker compose against a bench with all of its compose files already wired up
+- [fmx update](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/update/): Change a bench's runtime, networking and site settings, showing the plan before it applies
 - [fmx apps](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/apps/): Manage the apps installed on a bench.
 - [fmx domain](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/domain/): Manage a bench's alias domains.
 - [fmx tools](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/tools/): Manage a bench's admin tools.
 - [fmx telemetry](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/telemetry/): Manage a bench's telemetry (APM) backends.
 - [fmx jobs](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/jobs/): Pause and resume a bench's background job processing (RQ workers).
-- [fmx ngrok](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/ngrok/): Expose a running bench on a public ngrok URL.
+- [fmx ngrok](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/ngrok/): Expose a running bench on a public ngrok URL
 - [fmx auth](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/auth/): Put an HTTP basic auth prompt in front of a bench: the site, the admin tools, or both.
 - [fmx maintenance](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/maintenance/): Put a bench's domains, aliases included, behind a maintenance page.
 - [fmx ssl](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/ssl/): Issue, import, renew, list and remove certificates, and manage DNS credentials and the dev CA.
-- [fmx bake](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/bake/): Build a bench's apps (or --apps/--config) into an app image for fmx switch or fmx create --runtime image.
-- [fmx switch](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/switch/): Switch a bench to an already-built image, or roll back.
-- [fmx prune](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/prune/): Reclaim this bench's disk: old deploy releases, old backup sessions, oversized logs.
+- [fmx bake](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/bake/): Build a bench's apps (or --apps/--config) into an app image for fmx switch or fmx create --runtime image
+- [fmx switch](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/switch/): Switch a bench to an already-built image, or roll back
+- [fmx prune](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/prune/): Reclaim this bench's disk: old deploy releases, old backup sessions, oversized logs
 - [fmx services](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/services/): Manage the shared database servers and nginx proxy every bench uses.
 - [fmx migrate](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/migrate/): Bring benches up to the current version.
 - [fmx self](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/self/): Manage the fmx installation itself: upgrade it, pull images, stop everything, print its agent skill, uninstall.
