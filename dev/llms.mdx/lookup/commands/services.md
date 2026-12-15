@@ -364,11 +364,11 @@ fmx services ports --http 80 --https 443
 
 <OptionList>
 <Option flag="--http" placeholder="PORT">
-Host port published to the proxy's :80.
+Host port published to the proxy's :80. Given together with --https: the proxy publishes both or neither.
 </Option>
 
 <Option flag="--https" placeholder="PORT">
-Host port published to the proxy's :443.
+Host port published to the proxy's :443. Given together with --http: the proxy publishes both or neither.
 </Option>
 
 <Option flag="--bind" placeholder="IP">
