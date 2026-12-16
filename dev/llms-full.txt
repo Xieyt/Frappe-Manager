@@ -2644,6 +2644,8 @@ fmx info mybench
 - `fmx info` lists the images this bench has run. An older image only works if it's still on the daemon: `fmx prune` protects the current and previous images, the seed and base images, and whatever the kept history rows reference, but removes the rest (see [Pruning old releases](/tasks/prune-old-releases)).
 - `--previous` is exclusive with an explicit `IMAGE`: pass one or the other.
 - On a **parked** bench, `--previous` targets the image the switch started from, not the last completed deploy, and is refused unless combined with `--restore-db`; see [Recovering a parked switch](#recovering-a-parked-switch) below.
+- A rollback goes back to the **bytes** that were running, not to whatever a tag means now. Each deploy records the digest of the image it deployed, and a rollback targets `repo@sha256:...` when the daemon still has it. This matters when a release tag moves: CI rebuilding `:prod` over itself leaves the name pointing at something else, and a rollback on the name alone could hand back the very image you are rolling away from.
+- When the recorded digest is **gone from this host**, the rollback refuses rather than falling back to the tag, and names two ways forward: the digest, if the registry still has it, or the tag, if you know what it now points at. Both are a single `fmx switch ... --pull`. A bench whose deploys predate this carries no digest and rolls back on the tag exactly as it always did.
 
 ## What the flags do [#what-the-flags-do]
 
@@ -2995,6 +2997,7 @@ shows the new tag as current. `fmx bake --push --json` also reports the pushed d
 - The **runner** needs Docker and a registry login, nothing else: a bench-less bake (`--apps`/`--config` with no bench name) builds and pushes with no bench, compose project or site involved.
 - The **switch target** needs `fmx` already installed; it rewrites that bench's `bench_config.toml` and `docker-compose.yml`, drains its workers and dumps its database, all local filesystem and local daemon work, which is why it runs over plain SSH on the box that owns the bench.
 - `ssh host "fmx ..."` runs a non-interactive shell that reads neither `.bashrc` nor `.profile`, so an `fmx` installed by `uv tool install` into `~/.local/bin` is invisible to a bare `fmx` on that connection. Use a full path, or see the action below, which finds it for you.
+- **A tag your pipeline rewrites needs `--pull` on the switch.** A switch does not fetch an image whose name is already on the target host, which is what makes a rollback work offline. So a pipeline that pushes `:prod` or `:latest` over itself, rather than a fresh tag per build, deploys the copy already on that host and reports success. Either tag each build with its own ref (the commit sha, which is what the action does by default), or pass `--pull` so the switch fetches the name again.
 
 ## Using the GitHub Action [#the-github-action]
 
