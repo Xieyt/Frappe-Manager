@@ -44,4 +44,8 @@ Emit this command's result as JSON on clean stdout.
 <Option flag="--fields" placeholder="FIELD...">
 Keys to keep in the --json result, e.g. --fields name,status. Ignored without --json.
 </Option>
+
+<Option flag="--check-registry" default="false">
+Ask the registry whether a newer image was published, instead of reporting what was last seen.
+</Option>
 </OptionList>
