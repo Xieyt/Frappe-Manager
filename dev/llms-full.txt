@@ -1933,7 +1933,19 @@ Automating this on a schedule is Frappe's job, not fmx's: a recurring backup com
 
 ## Restoring a dump [#site-data-bench-restore]
 
-`bench restore` is not a merge and not reversible: it drops the site's database **and its database user**, recreates both, then imports the dump. Open an interactive shell, because the MariaDB root prompt needs a terminal that `fmx shell -c` does not give it:
+**Database only, no files:** `fmx update` does the whole thing, on a HOST path (no `fmx shell` needed), and runs `bench migrate` for you afterwards:
+
+```bash
+fmx update mybench/mybench.localhost \
+  --db-file ~/frappe/benches/mybench/workspace/frappe-bench/sites/mybench.localhost/private/backups/20260824_143000-mybench_localhost-database.sql.gz \
+  --encryption-key -
+```
+
+This is also the retry command a failed `fmx create --db-file` prints: a failed restore leaves the bench in place with its empty site, so you fix whatever went wrong and run this same command again. It drops and recreates the site's schema, same as `bench restore`, and only rewrites `host_name` and the site config, never a blanket text replace, so encrypted `__Auth` values and serialized JSON in the dump survive untouched.
+
+`fmx update` warns rather than refuses on: a dump taken on a newer Frappe than this bench's image, no `--encryption-key` given, or the dump's site having apps this bench does not (naming the `fmx apps add BENCH <app>` to fix it).
+
+**Database plus uploaded files:** `--db-file` has no files counterpart, so bringing files back is still `bench restore` by hand. Open an interactive shell, because the MariaDB root prompt needs a terminal that `fmx shell -c` does not give it:
 
 ```bash
 fmx shell mybench
@@ -1952,12 +1964,12 @@ At the `MySQL root password:` prompt, the user is `root` and the password is in 
 
 **[Warning] Bring the encryption key with a dump from elsewhere**
 
-A fresh site mints its own `encryption_key`. Restoring a dump from somewhere else without carrying that key over makes every secret Frappe encrypted under the old key (API keys, OAuth tokens) permanently unreadable. Copy the value out of the dump's own `site_config_backup.json` into the new site's `site_config.json` before anything reads an encrypted field.
+A fresh site mints its own `encryption_key`. Restoring a dump from somewhere else without carrying that key over makes every secret Frappe encrypted under the old key (API keys, OAuth tokens) permanently unreadable. `fmx update --db-file` takes it as `--encryption-key` directly; restoring with `bench restore` by hand instead, copy the value out of the dump's own `site_config_backup.json` into the new site's `site_config.json` before anything reads an encrypted field.
 
 
 **[Important] An external database has no root credential to hand it**
 
-On a bench with a `[database]` entry the schema lives on a server fmx does not own. `bench restore` will still try to drop the schema and the login and recreate them, and fmx holds no administrative credential for that server: restoring there is between you and your database provider. See [Attaching an external database](/tasks/attach-an-external-database).
+On a bench with a `[database]` entry the schema lives on a server fmx does not own. Neither `--db-file` nor `bench restore` by hand can drop and recreate a schema there, because fmx holds no administrative credential for that server: restoring there is between you and your database provider. See [Attaching an external database](/tasks/attach-an-external-database).
 
 
 ## Destroying data on purpose [#destroying-data-on-purpose]
@@ -1975,7 +1987,7 @@ fmx reset mybench    # drop the site database and reinstall every app
 | Symptom | Cause | Fix |
 |---|---|---|
 | Backups directory only has today's files | `bench backup` cleared anything older than `keep_backups_for_hours` before writing | Copy files off the host right after each backup, or raise `keep_backups_for_hours` |
-| Restored site's encrypted secrets are unreadable | The dump's `encryption_key` was never copied into the new site | Pull `encryption_key` from `site_config_backup.json` in the dump and set it before restoring |
+| Restored site's encrypted secrets are unreadable | No `--encryption-key` given to `fmx update`, or (hand restore) `encryption_key` was never copied into the new site | Pass `--encryption-key` next time, or pull `encryption_key` from `site_config_backup.json` in the dump and set it before restoring |
 | `bench restore` hangs or refuses at the password prompt | Ran through `fmx shell -c` instead of an interactive shell | Use `fmx shell mybench` with no `-c`, or pass `--db-root-username`/`--db-root-password` |
 | `bench restore` cannot drop the schema | The site is on an external database | fmx holds no admin credential for it; restore through your provider instead |
 
@@ -1983,12 +1995,12 @@ fmx's own safety nets (the configuration and database snapshots it takes before 
 
 ## Three tools, three surfaces [#three-tools-three-surfaces]
 
-fmx has no site-data backup command and does not wrap `bench backup`: this is entirely Frappe's job, reached through `fmx shell`. Which tool owns what:
+fmx has no site-data backup command and does not wrap `bench backup`: taking a dump is entirely Frappe's job, reached through `fmx shell`. Restoring the database half is the one place fmx does wrap `bench restore`: `fmx create --db-file`/`fmx update --db-file`. Which tool owns what:
 
 | Tool | Owns | Commands |
 |---|---|---|
-| `bench` (inside the container) | site data: the database and the uploaded files | `bench backup`, `bench restore` |
-| `fmx` (on the host) | insurance around fmx's own destructive operations | `fmx migrate`, `fmx services migrate`, `fmx switch --restore-db` |
+| `bench` (inside the container) | taking a dump; restoring files | `bench backup`, `bench restore` |
+| `fmx` (on the host) | restoring a database dump; insurance around fmx's own destructive operations | `fmx create --db-file`, `fmx update --db-file`, `fmx migrate`, `fmx services migrate`, `fmx switch --restore-db` |
 | the host filesystem | getting either of the above off the machine | `cp`, `rsync`, your backup agent |
 
 See also [Moving a bench to another host](/tasks/move-a-bench-to-another-host) for a full-bench move, and [Attaching an external database](/tasks/attach-an-external-database) for a database fmx does not own.
@@ -2013,23 +2025,17 @@ Then copy the backup directory to the new host with `scp`, `rsync`, or your back
 
 
 
-### Create a matching bench on the new host [#2-create-a-matching-bench]
+### Create the bench on the new host and restore into it [#2-create-and-restore]
 
 ```bash
-fmx create shop/erp.localhost ...   # same flags: apps, environment, runtime
+fmx create shop/erp.localhost --db-file ~/erp-dump.sql.gz --encryption-key - ...   # same flags: apps, environment, runtime
 ```
 
-`fmx list` or `fmx info` on the old host names the apps and environment to match; a production bench needs `-e prod` on the new host too.
+`--db-file` restores the dump and runs `bench migrate` as part of the create; `fmx list` or `fmx info` on the old host names the apps and environment to match, and a production bench needs `-e prod` on the new host too. A failed restore keeps the bench with its empty site and prints the exact `fmx update shop/erp.localhost --db-file ...` to retry; see [Restoring a dump](/tasks/back-up-and-restore-site-data#site-data-bench-restore) for what the warnings mean.
 
 
 
-### Restore the dump [#3-restore-the-dump]
-
-Copy the dump's `site_config_backup.json` encryption_key into the new site's `site_config.json` first, then restore: see [Backing up and restoring site data](/tasks/back-up-and-restore-site-data#site-data-bench-restore) for both steps.
-
-
-
-### Point DNS and reissue certificates [#4-point-dns-and-reissue]
+### Point DNS and reissue certificates [#3-point-dns-and-reissue]
 
 ```bash
 fmx ssl add shop/example.com
@@ -2192,9 +2198,9 @@ fmx create shop/erp.localhost \
   --encryption-key -
 ```
 
-`new-site` is never called, and neither is `bench migrate` or `install-app`: the only statements fmx sends are its read-only probe queries. fmx verifies the schema really is a Frappe schema first, because attaching to someone else's data and reporting success is the failure mode that matters here.
+`new-site` is never called, and neither is `bench migrate` or `install-app`: the only statements fmx sends are its read-only probe queries. fmx verifies the schema really is a Frappe schema first, because attaching to someone else's data and reporting success is the failure mode that matters here. This is a different job from `fmx create --db-file`: that one restores a SQL dump over a FRESH, empty schema and runs `bench migrate` afterwards; `--attach-existing-site` builds around a schema that already holds a live site and moves no data at all.
 
-Pass the original site's `encryption_key`. Without it Frappe mints a new one and every existing encrypted secret stops being readable. Two `-` flags mean two secrets: on a terminal fmx prompts for each in turn, and from a pipe it reads one line per flag, in the order the flags are listed above.
+Pass the original site's `encryption_key` with `--encryption-key`; see [Restoring a dump](/tasks/back-up-and-restore-site-data#site-data-bench-restore) for why. Two `-` flags mean two secrets: on a terminal fmx prompts for each in turn, and from a pipe it reads one line per flag, in the order the flags are listed above.
 
 ## External redis [#external-redis]
 
@@ -2236,7 +2242,7 @@ The decision is made from what is **recorded**, not from what is running, so a s
 
 There is no fmx command that repoints a bench's site at a different server: `[database]` is written at create time and only its `ca` is editable afterwards. Hand-editing `site_config.json` is not a substitute; fmx writes that file's database keys from `bench_config.toml` at create time and never reads them back, so an edited endpoint leaves fmx and the site disagreeing.
 
-Back up the site, create a new bench with the flags above, and restore into it: both halves are `bench` operations, and `bench restore` needs a login that can drop and recreate the schema on the target server, which fmx does not hold for you. See [Backing up and restoring site data](/tasks/back-up-and-restore-site-data).
+Back up the site, create a new bench on the target server with the flags above plus `--db-file` pointed at the dump, and let the create restore it: `--db-file` needs a login that can drop and recreate the schema on the target server, which fmx does not hold for you. See [Restoring a dump](/tasks/back-up-and-restore-site-data#site-data-bench-restore).
 
 **[Warning]**
 
@@ -4713,6 +4719,8 @@ Which half of the address a flag acts on is written on its help panel: Bench Opt
 
 Image runtime (--runtime image) refuses --apps, --python, --node and developer mode, which the image already carries.
 
+--db-file loads a SQL dump over the new site's empty schema instead of leaving it empty; see fmx update --db-file for the same restore against a site that already exists.
+
 ## Examples [#examples]
 
 ### Create a bench with Frappe only [#create-a-bench-with-frappe-only]
@@ -4774,6 +4782,14 @@ Pair with fmx's own global -n: fmx -n create mybench --apps erpnext --remove-on-
 fmx create mybench --apps erpnext --remove-on-failure
 ```
 
+### Restore a production dump into a new bench [#restore-a-production-dump-into-a-new-bench]
+
+--db-file is a host path read before the restore starts, not a path inside the container; - on --encryption-key reads the dump's own key from stdin instead of the shell. A failed restore keeps the bench and its empty site, and the error prints the exact fmx update retry command.
+
+```bash
+fmx create mybench --db-file /home/frappe/dumps/shop-prod.sql.gz --encryption-key -
+```
+
 ## Arguments [#arguments]
 
 `BENCH(/SITE)` (required)
@@ -4818,6 +4834,7 @@ fmx create mybench --apps erpnext --remove-on-failure
 `--default-site` (default: `false`)
 `--encryption-key` TEXT
 `--drop-provisioned-db/--keep-provisioned-db`
+`--db-file` PATH
 
 ## See also [#see-also]
 
@@ -5480,6 +5497,8 @@ Most options change the whole bench. --db-ca is the one Site Option below, and a
 
 The whole update is decided before any of it is applied, so an invalid flag changes nothing and a value that already matches is reported instead of reapplied. The plan is printed and confirmed before anything is touched; --yes skips the question and --dry-run prints the plan and exits without touching the bench. An update with nothing to do never asks. --reconfigure-supervisor, --reconfigure-common-site-config, --reconfigure-workers and --sync-dev-packages rewrite config or the workers compose and bounce only what each one touched; 'fmx start' only starts what is stopped and never rewrites or recreates anything.
 
+--db-file is its own thing: it loads a dump over BENCH/SITE's schema and runs bench migrate instead, mixes with no other flag here, --dry-run prints what it would do without touching the site, and --yes answers the typed-schema-name confirmation that otherwise asks before an existing site's data is overwritten.
+
 ## Examples [#examples]
 
 ### Switch to the production environment [#switch-to-the-production-environment]
@@ -5536,6 +5555,14 @@ fmx update mybench --reconfigure-workers
 fmx update mybench --sync-dev-packages
 ```
 
+### Retry a failed restore [#retry-a-failed-restore]
+
+The exact command a failed fmx create --db-file names; --db-file is a host path and --yes skips the typed-schema-name confirmation that otherwise asks before an existing site's data is overwritten.
+
+```bash
+fmx update mybench/shop.example.com --db-file /home/frappe/dumps/shop-prod.sql.gz --encryption-key -
+```
+
 ## Arguments [#arguments]
 
 `BENCH(/SITE)`
@@ -5564,6 +5591,8 @@ fmx update mybench --sync-dev-packages
 `--sync-dev-packages` (default: `false`)
 `--upload-limit` SIZE
 `--db-ca` PATH
+`--db-file` PATH
+`--encryption-key` TEXT
 `--default-site` (default: `false`)
 `--dry-run` (default: `false`)
 `-y, --yes` (default: `false`)
@@ -10955,13 +10984,11 @@ fmx stop $BENCH
 # config files
 cp "$BACKUP/bench_config.toml" ~/frappe/benches/$BENCH/
 
-# database: the dump has to be inside the workspace, the only part of the
-# bench directory mounted into the containers
-cp "$BACKUP"/db-*.sql.gz ~/frappe/benches/$BENCH/workspace/frappe-bench/sites/
-
 fmx start $BENCH
-fmx shell $BENCH -c "bench --site $BENCH restore sites/db-*.sql.gz"
+fmx update $BENCH/$BENCH --db-file "$BACKUP"/db-*.sql.gz
 ```
+
+`--db-file` takes a HOST path, so there is no copying the dump into the workspace first; it also runs `bench migrate` for you. See [Restoring a dump](/tasks/back-up-and-restore-site-data#site-data-bench-restore) for `--encryption-key` and what the warnings mean.
 
 The Frappe site name is the bench name, which is why one variable serves both.
 
@@ -11619,7 +11646,7 @@ SHELL
 - **A migration gate can refuse before your command runs.** "Run `fmx services migrate` first" means the shared services are behind the CLI; the bench tier never migrates them as a side effect.
 - **`fmx logs` shows the bench's containers, not fmx's own log.** fmx logs to `~/frappe/logs/fm.log`, filterable by the `corr=<id>` printed in an error.
 - **Redis config is per-bench, the database endpoint is per-site.** `common_site_config.json` holds redis, `sites/<site>/site_config.json` holds the db. Do not swap them.
-- **Restoring or attaching a database needs the site's original `encryption_key`.** Without it Frappe silently mints a new one and every existing encrypted secret becomes undecryptable.
+- **Restoring or attaching a database needs the site's original `encryption_key`.** Without it Frappe silently mints a new one and every existing encrypted secret becomes undecryptable. `--db-file` (`fmx create`/`fmx update`) and `--db-host` (attaching) both take `--encryption-key` for this.
 - **An image bench has no editable code.** App changes, `fmx bake` from workspace and developer mode are refused on it by design; a mount bench cannot `fmx switch`. Runtime is fixed at create time.
 
 ## Verify, do not assume
@@ -11751,6 +11778,7 @@ This is the 1.0.0 cycle. Version 0.21.0 was never published: its work ships here
 
 ### Features [#features]
 
+- **create:** `fmx create mybench --db-file dump.sql.gz --encryption-key -` builds the bench and restores an existing site into it, instead of leaving you to create an empty bench and then run `bench restore` by hand inside `fmx shell`. The file is a path on the HOST (`.sql` or `.sql.gz`), which is what removes the old copy-it-into-the-workspace step, and `bench migrate` runs afterwards so the schema matches the apps in the image. `fmx update BENCH/SITE --db-file` does the same restore against a site that already exists, and is the command a failed create points at: a restore that fails KEEPS the bench and its empty site, so nothing is half-built and the retry is one line. Three things warn rather than refuse, because each can be legitimate: a dump taken on a newer Frappe than the image runs, a restore with no `--encryption-key` (Frappe then mints a new key and every existing encrypted secret becomes undecryptable), and a dump whose site had apps this bench does not, which names `fmx apps add` and the retry. That last one used to surface as `ModuleNotFoundError` under forty lines of traceback, minutes into the restore. There is deliberately no search-and-replace of the old domain: `host_name` and the site config are rewritten, because a blanket text replace across a Frappe schema also passes over encrypted values and serialized JSON
 - **code:** `fmx code BENCH --editor zed` opens the bench in Zed, attached to the same running container VS Code gets. Every run now also writes `.devcontainer/devcontainer.json` into the bench workspace and puts two marker labels on the frappe service; Zed 1.31 and later filter running containers on exactly those labels, so `zed --dev-container` finds the bench's own container rather than building a second one beside it. That config names no image, Dockerfile or compose file at all, because Zed falls back to BUILDING when the labels match nothing: with an image named it pulls fmx's own and runs a second, unmanaged container the operator then edits with no bench behind it, where nameless that path refuses instead. The config names `fmx start BENCH` as its pre-start hook, because Zed starts a stopped container itself and would otherwise bring up frappe alone, leaving nginx and redis down on a bench that looks attached and serves nothing. `--editor zed --debugger` writes `.zed/debug.json`, so the debug list in Zed is fmx's own rather than an import of VS Code's: fm-frappe-debug carries the port stop as its `build` step, since Zed has no `preLaunchTask`, and the two entries that prompted for text through an extension Zed lacks become three fixed queue workers and one that debugs whatever is selected in the editor. A run that does not name Zed writes the `.vscode` set only, because `.zed/debug.json` outranks `.vscode/launch.json` for every Zed session and a bench nobody opens in Zed should not carry one; nothing is removed either way, so asking for each editor in turn leaves a bench with both. Two cases cannot work and say so instead of failing: Zed refuses a dev container from a project that is already remote, so asking for it over SSH prepares the bench and stops, and an image-mode bench has no host folder to open, so it gets the VS Code half only. Zed's Python and Ruff support is built in, so fmx's VS Code extension list is not translated for it
 
 - **shell:** `fmx shell BENCH --ssh-agent` forwards the ssh agent already running on your machine into the shell, so `git clone`, `pull` and `push` over SSH work on private repositories from inside a bench with no key ever entering the container; commit signing works through the same agent with git's ssh signing format. A bind mount only exists from a container's birth, so the flag runs the shell in the throwaway `--run` container and says so in one line: the agent is reachable for that shell and nothing is written to the bench's config, its compose file, or its running containers. On Linux the live `SSH_AUTH_SOCK` is mounted, which is what makes an agent forwarded over `ssh -A` work, since its path changes at every login; on macOS it is the fixed path Docker Desktop and OrbStack publish, because the Mac's own socket crosses the shared filesystem as a socket that refuses every connection. Your `~/.ssh/known_hosts` is mounted read-only and searched after the bench's own, so the first clone does not fail host key verification while the bench keeps learning hosts of its own. A missing agent, a path that is not a socket, a remote `DOCKER_HOST` and any service but `frappe` are refused before a container starts. Forwarding a gpg agent is deliberately not offered: there is no path for it on macOS, and a Linux-only flag would mean one command behaving differently on a laptop and a server

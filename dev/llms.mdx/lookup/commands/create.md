@@ -14,6 +14,8 @@ Which half of the address a flag acts on is written on its help panel: Bench Opt
 
 Image runtime (--runtime image) refuses --apps, --python, --node and developer mode, which the image already carries.
 
+--db-file loads a SQL dump over the new site's empty schema instead of leaving it empty; see fmx update --db-file for the same restore against a site that already exists.
+
 ## Examples [#examples]
 
 ### Create a bench with Frappe only [#create-a-bench-with-frappe-only]
@@ -73,6 +75,14 @@ Pair with fmx's own global -n: fmx -n create mybench --apps erpnext --remove-on-
 
 ```bash
 fmx create mybench --apps erpnext --remove-on-failure
+```
+
+### Restore a production dump into a new bench [#restore-a-production-dump-into-a-new-bench]
+
+--db-file is a host path read before the restore starts, not a path inside the container; - on --encryption-key reads the dump's own key from stdin instead of the shell. A failed restore keeps the bench and its empty site, and the error prints the exact fmx update retry command.
+
+```bash
+fmx create mybench --db-file /home/frappe/dumps/shop-prod.sql.gz --encryption-key -
 ```
 
 ## Arguments [#arguments]
@@ -231,11 +241,15 @@ Make this site the bench's default, the one bench commands use when none is name
 </Option>
 
 <Option flag="--encryption-key" placeholder="TEXT">
-The attached site's encryption_key, - to read from stdin. Without it Frappe mints a new one and existing encrypted secrets stop being readable.
+The attached site's encryption_key, or a --db-file dump's own encryption_key, - to read from stdin. Without it Frappe mints a new one and existing encrypted secrets stop being readable.
 </Option>
 
 <Option flag="--drop-provisioned-db/--keep-provisioned-db">
 Answer, without being asked, what happens to a schema and login this run created on an external database (--db-host) when the create then fails. Left unset, fmx asks interactively and refuses non-interactively rather than guessing, because dropping a schema is not something --yes is allowed to decide for you.
+</Option>
+
+<Option flag="--db-file" placeholder="PATH">
+Load a SQL dump (.sql or .sql.gz) from a HOST path, not one inside the container, over the new site's empty schema and run bench migrate. Without --encryption-key the restore mints a new one, see --encryption-key for the consequence. A failed restore keeps the bench and its empty site; the error names the 'fmx update BENCH/SITE --db-file PATH' to retry.
 </Option>
 </OptionList>
 

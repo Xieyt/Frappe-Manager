@@ -16,6 +16,8 @@ Most options change the whole bench. --db-ca is the one Site Option below, and a
 
 The whole update is decided before any of it is applied, so an invalid flag changes nothing and a value that already matches is reported instead of reapplied. The plan is printed and confirmed before anything is touched; --yes skips the question and --dry-run prints the plan and exits without touching the bench. An update with nothing to do never asks. --reconfigure-supervisor, --reconfigure-common-site-config, --reconfigure-workers and --sync-dev-packages rewrite config or the workers compose and bounce only what each one touched; 'fmx start' only starts what is stopped and never rewrites or recreates anything.
 
+--db-file is its own thing: it loads a dump over BENCH/SITE's schema and runs bench migrate instead, mixes with no other flag here, --dry-run prints what it would do without touching the site, and --yes answers the typed-schema-name confirmation that otherwise asks before an existing site's data is overwritten.
+
 ## Examples [#examples]
 
 ### Switch to the production environment [#switch-to-the-production-environment]
@@ -70,6 +72,14 @@ fmx update mybench --reconfigure-workers
 
 ```bash
 fmx update mybench --sync-dev-packages
+```
+
+### Retry a failed restore [#retry-a-failed-restore]
+
+The exact command a failed fmx create --db-file names; --db-file is a host path and --yes skips the typed-schema-name confirmation that otherwise asks before an existing site's data is overwritten.
+
+```bash
+fmx update mybench/shop.example.com --db-file /home/frappe/dumps/shop-prod.sql.gz --encryption-key -
 ```
 
 ## Arguments [#arguments]
@@ -169,6 +179,14 @@ Set the maximum file upload size. BENCH/SITE sets that site's own limit; BENCH a
 
 <Option flag="--db-ca" placeholder="PATH">
 Reinstall the external database CA after a rotation: the site PEM, the bench ca-bundle.pem the dumps use, and the recorded path are refreshed together.
+</Option>
+
+<Option flag="--db-file" placeholder="PATH">
+Load a SQL dump (.sql or .sql.gz) from a HOST path, not one inside the container, over the addressed site's schema and run bench migrate. Without --encryption-key the restore mints a new one, see --encryption-key for the consequence. This is the recovery path 'fmx create --db-file' points at on a failed restore, and it mixes with no other flag on this command.
+</Option>
+
+<Option flag="--encryption-key" placeholder="TEXT">
+The --db-file dump's own encryption_key, - to read from stdin. Without it Frappe mints a new one and existing encrypted secrets stop being readable.
 </Option>
 
 <Option flag="--default-site" default="false">
