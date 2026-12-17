@@ -81,7 +81,7 @@
 - [fmx list](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/list/): List all benches with status, runtime, installed apps and deploy state
 - [fmx info](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/info/): Show a bench's URL, credentials, apps, deploy history and live service state
 - [fmx shell](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/shell/): Open a shell in one of a bench's containers, or run a command in it
-- [fmx code](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/code/): Write fmx's VSCode devcontainer config into the bench's container, then launch VSCode and attach to it
+- [fmx code](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/code/): Write fmx's devcontainer config for VSCode and Zed into the bench, then launch an editor and attach it
 - [fmx logs](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/logs/): Show a bench's web server log, or a container's log with --service
 - [fmx compose](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/compose/): Run docker compose against a bench with all of its compose files already wired up
 - [fmx update](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/update/): Change a bench's runtime, networking and site settings, showing the plan before it applies
