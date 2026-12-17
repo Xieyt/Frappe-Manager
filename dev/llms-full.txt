@@ -5028,7 +5028,7 @@ fmx delete mybench --delete-fm-managed-db
 Only that site is removed. The bench and its other sites keep running, so no --all-sites is needed: the address already names exactly one site.
 
 ```bash
-fmx delete mybench/a.example.com
+fmx delete mybench/shop.example.com
 ```
 
 ### Delete a bench that serves several sites [#delete-a-bench-that-serves-several-sites]
@@ -5294,10 +5294,10 @@ EOF
 
 ### Work in the Frappe context [#work-in-the-frappe-context]
 
-An IPython console with frappe initialised. With -c or piped input it runs Python instead.
+An IPython console with frappe connected to the site you named. With -c or piped input it runs Python instead. A bare 'mybench --bench-console' uses the bench's default site.
 
 ```bash
-fmx shell mybench --bench-console
+fmx shell mybench/shop.example.com --bench-console
 ```
 
 ### Use a throwaway container [#use-a-throwaway-container]
@@ -6471,7 +6471,7 @@ fmx auth enable mybench --web
 That site's hostnames prompt with credentials of its own; the bench's other sites keep serving exactly as before. A site with no auth of its own follows the bench, so 'fmx auth enable mybench --web' still covers every site.
 
 ```bash
-fmx auth enable mybench/b.example.com --web
+fmx auth enable mybench/shop.example.com --web
 ```
 
 #### Set your own credentials [#set-your-own-credentials]
@@ -6541,7 +6541,7 @@ fmx auth disable mybench --web
 #### Stop one site prompting [#stop-one-site-prompting]
 
 ```bash
-fmx auth disable mybench/b.example.com
+fmx auth disable mybench/shop.example.com
 ```
 
 ### Arguments [#arguments_1]
@@ -6578,7 +6578,7 @@ fmx auth status mybench
 A site with no auth of its own reports the bench's, and says so.
 
 ```bash
-fmx auth status mybench/b.example.com
+fmx auth status mybench/shop.example.com
 ```
 
 ### Arguments [#arguments_2]
@@ -11657,7 +11657,7 @@ PY
 
 **Always the heredoc, never `-c`.** `-c` exists and works, but the code is a shell word, so a single quote inside it (every Frappe filter dict has them) needs `'"'"'` around each one, multi-line code needs literal `\n`, and over SSH the whole thing escapes twice. A quoted heredoc passes the bytes through untouched, so the code you write is the code that runs.
 
-Name the site in the address. `fmx shell BENCH/SITE` exports `FRAPPE_SITE`, so every bare `bench` command inside aims at that site; a bare bench name aims at the primary site, which may not be the one you meant.
+The site comes from the address. `fmx shell BENCH/SITE --bench-console` connects `frappe` to the site you named, and in a plain shell it also exports `FRAPPE_SITE` so every bare `bench` command aims there. Without `/site` you get the bench's default site, which on a multi-site bench is whichever one `bench use` last set.
 
 ### Shell commands
 
@@ -11900,6 +11900,7 @@ This is the 1.0.0 cycle. Version 0.21.0 was never published: its work ships here
 - **switch:** `fmx switch` gains `--no-drain`: it suspends RQ immediately instead of waiting for in-flight jobs, and interrupts whatever is running -- before `bench migrate` starts on a migrating switch (the same SIGINT ladder `fmx restart --no-drain` uses), or when the swap replaces the containers on one that isn't. `[workers].drain = false` still skips the suspend entirely, unchanged
 - **switch:** The maintenance window has a name and three settings, `[switch].maintenance`: `drain` (default, today's order -- page up, drain, backup, migrate, swap, page down), `migrate` (drain while the site still serves, then page up before the backup -- for a bench where the drain is the long part), and `never` (no page at any point, which also makes the deploy eligible for the rolling swap; fmx cannot check the migration is additive and says so). `fmx switch --maintenance drain|migrate|never` overrides the config for one run. A migrate deploy with the window disabled used to force a recreate-swap rather than rolling; that row is gone, since it can no longer be expressed -- every one of the three values keeps the swap DB-compatible
 - **ssl:** Standalone certificates reach issuer parity with bench certificates: `fmx ssl add DOMAIN --standalone` now takes `--dev` (fmx's local CA, for an external container served over https on a dev host), `--custom --cert --key` (an operator-supplied certificate, imported verbatim), and `--dns-provider LABEL` (a second DNS account authenticating the dns01 challenge, resolved against the global `[ssl.dns_providers]` labels since an external domain has no bench). The registry records which issuer a domain uses, so renew and remove walk the right path later: a custom domain's scheduled renewal reports the re-import instruction and exits 0 instead of counting as a failure, and `ssl list --standalone` names the issuer and shows `manual` renewal for imports. One piece stays bench-only, with the reason in the refusal: `--ca` trusts a private CA inside bench containers, and fmx does not manage an external project's containers. A refusal raised mid-add (DNS validation, an unknown credential label) now keeps its own message and exit code instead of being re-wrapped as a generic "Failed to add"
+- **cli:** `fmx <command> BENCH --help` prints examples carrying the address you already typed, so the line is one you can copy and run. `fmx shell lc1 --help` shows `fmx shell lc1/lc1.localhost --bench-console`, reading the site from that bench's own config; `fmx shell lc1/qa.localhost --help` keeps the site you named; a bench with nothing recorded, and a bare `--help`, still read `mybench/shop.example.com`, which is also what the generated command pages show. The two halves of the address resolve separately, because substituting it whole would render `lc1/qa.localhost/shop.example.com` on every example that carries a site part -- a line that copies into a failure. Examples that are bench-wide stay bench-wide, nothing is validated (help stays offline and a name that does not exist is visible in the line being read), and the 154 examples that spelled out `mybench` no longer do: the placeholder lives in one place
 
 ### Bug Fixes [#bug-fixes]
 - **create:** `fmx create --alias-domains` keeps every domain it is given. Its metavar is `DOMAIN...`, which in fmx's own vocabulary means repeatable, but the option took a single value, so a second occurrence silently REPLACED the first: a bench created with `--alias-domains a.example.com --alias-domains b.example.com` served `b` and never `a`, with nothing printed and nothing in the config to show `a` was ever asked for. Measured on a real bench while testing something else. The option now collects every occurrence and still splits each on commas, so the two spellings mix freely and a repeated domain is still refused as a duplicate. `--fields`, which twelve `--json` commands share, carried the same mismatch and is fixed with it: `fmx update BENCH/SITE --json --fields name --fields status` now keeps both.
