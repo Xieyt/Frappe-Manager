@@ -189,7 +189,7 @@ Skip the domain uniqueness check.
 </Option>
 
 <Option flag="--alias-domains" placeholder="DOMAIN...">
-Extra domains THIS SITE answers on. Certificates come from 'fmx ssl add'.
+Extra domains THIS SITE answers on, comma-separated or repeated. Certificates come from 'fmx ssl add'.
 </Option>
 
 <Option flag="--db-type" placeholder="[mariadb|postgres]" default="mariadb">
