@@ -311,9 +311,9 @@ Move an app already installed on a bench to a different branch, tag, or commit.
 Move a running bench's virtual environment to a specific Python or Node version, or rebuild a broken one.
 
 
-**Debugging a bench in VS Code** (/tasks/debugging-a-bench-in-vs-code)
+**Debugging a bench** (/tasks/debugging-a-bench)
 
-Attach VS Code to a bench's running container and step into Frappe's own framework code.
+Attach VS Code or Zed to a bench's running container and step into Frappe's own framework code.
 
 
 **Reading a site's outgoing mail** (/tasks/reading-a-sites-outgoing-mail)
@@ -754,9 +754,9 @@ Every Python dependency install runs `uv pip install` against the bench venv (`/
 
 ---
 
-# Debugging a bench in VS Code
+# Debugging a bench
 
-Source: `docs/tasks/debugging-a-bench-in-vs-code.mdx`
+Source: `docs/tasks/debugging-a-bench.mdx`
 
 ```bash
 fmx code mybench --debugger
@@ -4651,7 +4651,7 @@ What `--yes`, `--force`, `--dry-run` and a command's own `--json` each mean, how
 | Command | What it does |
 |---|---|
 | [`fmx shell`](/lookup/commands/shell) | A shell, a single command, or the Frappe console inside the bench |
-| [`fmx code`](/lookup/commands/code) | Open the bench in VS Code attached to its container |
+| [`fmx code`](/lookup/commands/code) | Open the bench in VS Code or Zed, attached to its container |
 | [`fmx logs`](/lookup/commands/logs) | Show or follow a bench service's log |
 | [`fmx compose`](/lookup/commands/compose) | Raw `docker compose` against a bench, with its compose files already wired up |
 
@@ -10137,7 +10137,7 @@ Per-site database settings live in `sites/<site>/site_config.json`; Redis and an
 | `benches/<bench>/workspace/frappe-bench/config/*.fm.supervisor.conf` | `fmx update --reconfigure-supervisor`, `fmx restart` | bench config, host CPU and RAM |
 | `benches/<bench>/workspace/frappe-bench/config/fm-web-server.sh` | the same commands | gunicorn sizing, trusted-proxy set |
 
-`fmx code --debugger` is the one near-exception: it overwrites `.vscode/{tasks,launch,settings}.json` with fmx's debug template but backs up a differing existing file with a timestamp first. An image-runtime bench gets this only inside the container, nothing on the host.
+`fmx code --debugger` is the one near-exception: it overwrites `.vscode/{tasks,launch,settings}.json` with fmx's debug template, or `.zed/debug.json` on an `--editor zed` run, backing up a differing existing file with a timestamp first. Every `fmx code` run also writes `.devcontainer/devcontainer.json`, which is how Zed finds the bench's own container. An image-runtime bench gets the debug files only inside the container, nothing on the host, and no devcontainer file at all.
 
 **Shares with you** (owns only the marked block; content outside it is never touched):
 
@@ -11233,7 +11233,7 @@ So no background job touches the database while you're making changes.
 
 ## VS Code integration [#vs-code-integration]
 
-`fmx code mybench`'s generated `.vscode/tasks.json` includes an `fm-kill-port` task:
+`fmx code mybench`'s generated `.vscode/tasks.json` includes an `fm-kill-port` task (on an `--editor zed` run the same commands are the `build` step of `.zed/debug.json`'s web configuration):
 
 ```bash
 fmx stop frappe && sleep 2

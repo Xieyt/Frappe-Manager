@@ -19,7 +19,7 @@
 - [Installing an app](https://Xieyt.github.io/Frappe-Manager/dev/tasks/installing-an-app/): Name the apps when you create the bench, or add one to a bench that already exists.
 - [Changing an app's version](https://Xieyt.github.io/Frappe-Manager/dev/tasks/changing-an-apps-version/): Move an app already installed on a bench to a different branch, tag, or commit.
 - [Changing a bench's Python or Node version](https://Xieyt.github.io/Frappe-Manager/dev/tasks/changing-python-or-node-version/): Move a running bench's virtual environment to a specific Python or Node version, or rebuild a broken one.
-- [Debugging a bench in VS Code](https://Xieyt.github.io/Frappe-Manager/dev/tasks/debugging-a-bench-in-vs-code/): Attach VS Code to a bench's running container and step into Frappe's own framework code.
+- [Debugging a bench](https://Xieyt.github.io/Frappe-Manager/dev/tasks/debugging-a-bench/): Attach VS Code or Zed to a bench's running container and step into Frappe's own framework code.
 - [Reading a site's outgoing mail](https://Xieyt.github.io/Frappe-Manager/dev/tasks/reading-a-sites-outgoing-mail/): Catch every email a bench's sites try to send, in Mailpit, without a real mail server.
 - [Browsing a site's database](https://Xieyt.github.io/Frappe-Manager/dev/tasks/browsing-a-sites-database/): Open Adminer, a full SQL browser for every site database on a bench, path-routed under the bench's own URL.
 - [Issuing a local development certificate](https://Xieyt.github.io/Frappe-Manager/dev/tasks/issue-a-local-development-certificate/): Get a locally-trusted HTTPS certificate for a bench, with no internet, public DNS, or open port.
