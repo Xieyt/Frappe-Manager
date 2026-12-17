@@ -189,7 +189,7 @@ Skip the domain uniqueness check.
 </Option>
 
 <Option flag="--alias-domains" placeholder="DOMAIN...">
-Extra domains THIS SITE answers on, comma-separated or repeated. Certificates come from 'fmx ssl add'.
+Extra domains THIS SITE answers on, comma-separated or repeated. They are written before the bench's nginx is first rendered, so the site answers on them from the start; on a bench that already exists, 'fmx domain add' is what adds one. Certificates come from 'fmx ssl add' either way.
 </Option>
 
 <Option flag="--db-type" placeholder="[mariadb|postgres]" default="mariadb">
