@@ -240,6 +240,10 @@ The schema already holds a Frappe site: build the bench around it and write noth
 Make this site the bench's default, the one bench commands use when none is named. A bench's FIRST site is its default already; this is for the sites added after it.
 </Option>
 
+<Option flag="--db-site" placeholder="(BENCH/)SITE">
+Load another site's database over the new site once it exists, with that site's encryption key so the copied secrets stay readable. A bare name is a site of this bench; BENCH/SITE may name another bench on this host, which has to be running. Only the database moves: files, site config and hostname are the new site's. It runs as part of the create, so a load that fails fails the create and --remove-on-failure takes the site down with it. Refused with --bench-only, which creates no site to load into.
+</Option>
+
 <Option flag="--encryption-key" placeholder="TEXT">
 The attached site's encryption_key, or a --db-file dump's own encryption_key, - to read from stdin. Without it Frappe mints a new one and existing encrypted secrets stop being readable.
 </Option>
