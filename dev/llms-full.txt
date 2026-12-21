@@ -3470,6 +3470,11 @@ Nothing is deleted as a side effect of any of this; trimming old backup sessions
 
 `fmx self upgrade` only replaces the CLI binary. `fmx services migrate` brings the shared MariaDB and nginx-proxy plus `fm_config.toml` up to the new schema, and also moves every bench from `~/frappe/sites` to `~/frappe/benches`. The old folder is gone afterwards, with no symlink left behind: anything that names `~/frappe/sites` directly (a cron entry, a logrotate file, a backup script) needs editing by hand. fmx itself keeps reading the old folder until you run this, so the move happens only when you choose to upgrade. `fmx migrate all` then brings every bench's own config up to match. See [Migrations](/lookup/migrations) for how versions are selected and applied, and [Migration history](/lookup/migration-history) for what shipped in each one.
 
+## See also [#see-also]
+
+- [Recovering from a failed migration](/tasks/recover-a-failed-migration), if one stops partway
+- [Migrations](/lookup/migrations), for how the two tiers and the version gate work
+
 ---
 
 # Recovering from a failed migration
@@ -3643,6 +3648,12 @@ Do this after the bench is actually working, not before. That is the whole reaso
 ## If you interrupted it yourself [#if-you-interrupted-it]
 
 Ctrl-C is caught rather than killing the run outright. fmx prints `Interrupted mid-migration (Ctrl+C)`, finishes the step it is on where it safely can, and then applies the same `--on-failure` handling. Everything above applies unchanged.
+
+## See also [#see-also]
+
+- [Migrations](/lookup/migrations), for how the tiers, the ledger and the version gate work
+- [Backups](/lookup/backups), for what each backup holds and how to restore one by hand
+- [Upgrading fmx with benches already running](/tasks/upgrade-fmx), for the upgrade itself
 
 ---
 
@@ -10741,7 +10752,18 @@ Thresholds: [`[prune]` config table](/lookup/configuration/global#fm-prune). The
 
 Source: `docs/lookup/migrations.mdx`
 
-Two tiers, each version-tracked independently; see [Upgrades and migrations](/understand/upgrades-and-migrations) for why. For the upgrade sequence itself, see [Upgrading fmx with benches already running](/tasks/upgrade-fmx).
+This page is the reference for how migrations work. Depending on what you came for:
+
+| | |
+|---|---|
+| I want to upgrade | [Upgrading fmx with benches already running](/tasks/upgrade-fmx) |
+| A migration failed | [Recovering from a failed migration](/tasks/recover-a-failed-migration) |
+| Why is it built this way | [Upgrades and migrations](/understand/upgrades-and-migrations) |
+| What did each version change | [Migration history](/lookup/migration-history) |
+| What does `fmx migrate` take | [fmx migrate](/lookup/commands/migrate), [fmx services migrate](/lookup/commands/services) |
+| Where are the backups | [Backups](/lookup/backups) |
+
+Two tiers, each version-tracked independently.
 
 ## The two tiers [#the-two-tiers]
 
