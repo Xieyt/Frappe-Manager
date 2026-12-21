@@ -3421,6 +3421,22 @@ fmx migrate all
 
 Run them in this order, every time. After all three, the installed CLI, the shared services and every bench record the same schema version, and every fmx command works again.
 
+## What this does to your site [#what-this-does]
+
+**Your benches go down.** Command two stops every bench to rename the shared services and move the database engine, and they come back as command three finishes. The engine move is **one-way**: the datadir is upgraded in place, and the route back is the pre-upgrade backup.
+
+**It needs disk.** fmx backs up the shared database before touching it. See the figures for your own host before you pick a maintenance window:
+
+```bash
+fmx services migrate --dry-run
+```
+
+That prints the plan: which benches go down and for which steps, how much free space there is, and how much the backup will take. It changes nothing.
+
+**If a step fails, keep [Recovering from a failed migration](/tasks/recover-a-failed-migration) open.** It is the walkthrough, and the first thing it tells you is not to clear the maintenance page.
+
+**Your own scripts may break.** Benches move from `~/frappe/sites` to `~/frappe/benches` with no symlink left behind, `FM_*` environment variables are now `FMX_*`, and `--json` output is wrapped so `jq '.[]'` becomes `jq '.result[]'`.
+
 ## How to tell it worked [#how-to-tell-it-worked]
 
 - `fmx --version` shows the version you just installed.
@@ -3819,7 +3835,7 @@ Neither of the last two rows has a fully documented recovery path today: nothing
 
 **Symptom:** `fmx migrate` or `fmx services migrate` exits non-zero, or a kill left a bench stuck mid-migration.
 
-**Walk through it step by step:** [Recovering from a failed migration](/tasks/recover-a-failed-migration). The rest of this section is the detail behind those steps.
+**Walk through it step by step:** [Recovering from a failed migration](/tasks/recover-a-failed-migration). Read this section too rather than instead: the exact lines fmx prints, and what each one means, are here and not there.
 
 **Confirm:** `fmx migrate <bench> --dry-run` shows what is still pending; the backup timestamps under `~/frappe/benches/<bench>/backups/migrations/` show what fmx already saved before touching anything.
 
@@ -10766,14 +10782,16 @@ Source: `docs/lookup/migrations.mdx`
 
 This page is the reference for how migrations work. Depending on what you came for:
 
-| | |
+| What you came for | Where |
 |---|---|
 | I want to upgrade | [Upgrading fmx with benches already running](/tasks/upgrade-fmx) |
-| A migration failed | [Recovering from a failed migration](/tasks/recover-a-failed-migration) |
-| Why is it built this way | [Upgrades and migrations](/understand/upgrades-and-migrations) |
+| A migration failed partway | [Recovering from a failed migration](/tasks/recover-a-failed-migration) |
+| A command refuses, or says something is behind | [Migration refuses to run](/troubleshoot#migration-refuses-to-run) |
+| I have an error message and want the fix | [When something is broken](/troubleshoot) |
 | What did each version change | [Migration history](/lookup/migration-history) |
-| What does `fmx migrate` take | [fmx migrate](/lookup/commands/migrate), [fmx services migrate](/lookup/commands/services) |
+| What does `fmx migrate` take | [fmx migrate](/lookup/commands/migrate), [fmx services migrate](/lookup/commands/services#fmx-services-migrate) |
 | Where are the backups | [Backups](/lookup/backups) |
+| Why is it built this way | [Upgrades and migrations](/understand/upgrades-and-migrations) |
 
 Two tiers, each version-tracked independently.
 
