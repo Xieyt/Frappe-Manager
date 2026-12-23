@@ -13,6 +13,7 @@ from frappe_manager.migration_manager.bench_migration_state import (
     get_bench_migration_version,
     set_bench_migration_version,
 )
+from frappe_manager.migration_manager.migration_discovery import migration_steps_exist
 from frappe_manager.migration_manager.migration_executor import MigrationExecutor
 from frappe_manager.migration_manager.migration_guard import migration_guard
 from frappe_manager.migration_manager.version import Version
@@ -231,9 +232,18 @@ def migrate(
         output_handler=output_handler,
     )
 
+    # A release that ships no migration still raises the version, and the executor stamps each
+    # bench's ledger either way. Draining a bench and raising a maintenance page to record a
+    # number costs it its uptime for nothing, so the guard is for runs that have steps.
+    has_steps = any(
+        migration_steps_exist(
+            get_bench_migration_version(CLI_BENCHES_DIRECTORY / name), current_version, output_handler
+        )
+        for name in target_benches
+    )
     guard = (
         nullcontext()
-        if dry_run
+        if dry_run or not has_steps
         else migration_guard(target_benches, drain=drain, maintenance=maintenance, action="bench migrate", output=output_handler)
     )
     # A dry run changes nothing, so it must never claim to be "starting" one -- the spinner

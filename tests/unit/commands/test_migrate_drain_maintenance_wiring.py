@@ -60,6 +60,9 @@ def _run_migrate(benches_dir, *, guard, **kwargs):
         patch.object(migrate_mod, "get_current_fm_version", return_value="0.19.0"),
         patch.object(migrate_mod, "MigrationExecutor") as executor_cls,
         patch.object(migrate_mod, "set_bench_migration_version"),
+        # The guard is for runs with steps: this harness names a version with no migration
+        # module, so without this the command correctly skips the guard these tests assert on.
+        patch.object(migrate_mod, "migration_steps_exist", return_value=True),
         patch.object(migrate_mod, "migration_guard", guard),
         patch.object(migrate_mod, "spinner"),
     ):

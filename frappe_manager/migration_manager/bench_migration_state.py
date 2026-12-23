@@ -100,5 +100,12 @@ def bench_needs_migration(bench_path: Path, target_version: Version) -> bool:
         True if bench needs migration, False otherwise
     """
     current = get_bench_migration_version(bench_path)
-    return current < target_version
+    if not current < target_version:
+        return False
+    # A release that ships no migration is still a higher number. Asking the version alone put
+    # every bench on the previous one behind a maintenance page to run zero steps.
+    from frappe_manager.migration_manager.migration_discovery import migration_steps_exist
+    from frappe_manager.output_manager import get_global_output_handler
+
+    return migration_steps_exist(current, target_version, get_global_output_handler())
 

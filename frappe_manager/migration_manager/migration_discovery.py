@@ -131,3 +131,18 @@ class MigrationDiscovery:
         """
         normalized_to = Version(to_version.base_version)
         return from_version < migration.version <= normalized_to
+
+
+def migration_steps_exist(from_version: Version, to_version: Version, output_handler: "OutputHandler") -> bool:
+    """Whether any migration module applies between two versions.
+
+    The gate used to ask only whether the recorded version was lower, which is not the same
+    question: a release that ships no migration is still a higher number, and every host on the
+    previous one was then told to migrate, drained and put behind a maintenance page to run zero
+    steps. Discovery is the same one the executor runs, so the gate and the migration can never
+    disagree about whether there is work.
+
+    Nothing is executed, so the executor injected into each instance is `None`.
+    """
+    discovery = MigrationDiscovery(Path(__file__).parent / "migrations", output_handler=output_handler)
+    return bool(discovery.discover_migrations(from_version, to_version, migration_executor=None))

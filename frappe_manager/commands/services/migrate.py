@@ -8,6 +8,7 @@ from typer_examples import example
 from frappe_manager import CLI_BENCHES_DIRECTORY
 from frappe_manager.commands.arguments import JsonFieldsOption, JsonResultOption, _apply_fields
 from frappe_manager.metadata_manager import FMConfigManager
+from frappe_manager.migration_manager.migration_discovery import migration_steps_exist
 from frappe_manager.migration_manager.migration_executor import MigrationExecutor
 from frappe_manager.migration_manager.migration_guard import migration_guard
 from frappe_manager.migration_manager.migration_helpers import MigrationBenches
@@ -168,9 +169,13 @@ def migrate_services(
     )
 
     bench_names = list(MigrationBenches(CLI_BENCHES_DIRECTORY).get_all_benches())
+    # A release that ships no migration still raises the version, and the executor stamps the
+    # ledger either way. Draining every bench and raising a maintenance page to record a number
+    # costs the host its uptime for nothing, so the guard is for runs that have steps.
+    has_steps = migration_steps_exist(global_services_version, Version(get_current_fm_version()), output)
     guard = (
         nullcontext()
-        if dry_run
+        if dry_run or not has_steps
         else migration_guard(bench_names, drain=drain, maintenance=maintenance, action="services migrate", output=output)
     )
     # Spinner before guard: the guard drains EVERY bench on the host, up to the drain timeout

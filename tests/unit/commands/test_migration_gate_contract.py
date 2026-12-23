@@ -211,6 +211,10 @@ def gate(tmp_path, monkeypatch):
         p(patch("frappe_manager.commands.FMConfigManager", fm_config_cls))
         p(patch("frappe_manager.commands.SinkOutputHandler", handler_cls))
         p(patch("frappe_manager.commands.get_current_fm_version", return_value=CURRENT_FM_VERSION))
+        # The gate asks discovery whether any migration applies before it prompts. These tests use a
+        # fabricated version with no migration module, so the real answer is always "no steps" and
+        # the gate they exercise would never open.
+        p(patch("frappe_manager.commands.migration_steps_exist", return_value=True))
         p(patch("frappe_manager.commands.bench_needs_migration", harness.probe_bench_needs_migration))
         p(patch("frappe_manager.commands.get_bench_migration_version", harness.probe_bench_version))
         p(patch("frappe_manager.commands.set_bench_migration_version", harness.set_bench_migration_version))

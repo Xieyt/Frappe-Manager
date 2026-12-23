@@ -120,6 +120,12 @@ def cli_gate(tmp_path, monkeypatch):
         p = stack.enter_context
         # The `benchname` argument validator resolves against the constant in its own module.
         p(patch("frappe_manager.utils.callbacks.CLI_BENCHES_DIRECTORY", harness.benches_dir))
+        # Both gates ask discovery whether any migration applies before prompting. These tests use
+        # a fabricated version with no migration module, so the real answer is always "no steps"
+        # and the gates they exercise would never open. The bench tier reaches discovery through
+        # `bench_needs_migration`'s own deferred import, so it is patched at the source module.
+        p(patch("frappe_manager.commands.migration_steps_exist", return_value=True))
+        p(patch("frappe_manager.migration_manager.migration_discovery.migration_steps_exist", return_value=True))
         p(patch("frappe_manager.commands.CLI_DIR", harness.cli_dir))
         p(patch("frappe_manager.commands.CLI_BENCHES_DIRECTORY", harness.benches_dir))
         p(patch("frappe_manager.commands.CLI_FM_CONFIG_PATH", harness.fm_config_path))
@@ -209,6 +215,11 @@ class TestCheckBenchMigrationRequiredExitCode:
         benches.mkdir()
         monkeypatch.setattr("frappe_manager.commands.CLI_BENCHES_DIRECTORY", benches)
         monkeypatch.setattr("frappe_manager.commands.get_current_fm_version", lambda: CURRENT_FM_VERSION)
+        # `CURRENT_FM_VERSION` is fabricated and has no migration module, so real discovery would
+        # answer "no steps" and the backstop under test would never fire.
+        monkeypatch.setattr(
+            "frappe_manager.migration_manager.migration_discovery.migration_steps_exist", lambda *_: True
+        )
         return benches
 
     def test_stale_bench_refuses_with_exit_code_1(self, benches_dir):
@@ -371,3 +382,25 @@ class TestTheGlobalStackIsGatedOnTheCommand:
         cli_gate.invoke(["list"])
 
         assert self._checks(cli_gate) == [{"start": True}]
+
+
+class TestAReleaseThatShipsNoMigration:
+    """A higher version number alone must not stop a command."""
+
+    @pytest.fixture
+    def benches_dir(self, tmp_path, monkeypatch):
+        benches = tmp_path / "sites"
+        benches.mkdir()
+        monkeypatch.setattr("frappe_manager.commands.CLI_BENCHES_DIRECTORY", benches)
+        monkeypatch.setattr("frappe_manager.commands.get_current_fm_version", lambda: CURRENT_FM_VERSION)
+        monkeypatch.setattr(
+            "frappe_manager.migration_manager.migration_discovery.migration_steps_exist", lambda *_: False
+        )
+        return benches
+
+    def test_a_bench_behind_by_number_only_is_not_refused(self, benches_dir):
+        """Asking the version alone drained every bench and raised a maintenance page on a release
+        that shipped no migration, to perform zero steps."""
+        _write_stale_bench(benches_dir)
+
+        check_bench_migration_required(BENCH)

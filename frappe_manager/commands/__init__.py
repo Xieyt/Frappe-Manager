@@ -50,6 +50,7 @@ from frappe_manager.migration_manager.bench_migration_state import (
     get_bench_migration_version,
     set_bench_migration_version,
 )
+from frappe_manager.migration_manager.migration_discovery import migration_steps_exist
 from frappe_manager.migration_manager.migration_executor import MigrationExecutor
 from frappe_manager.migration_manager.version import Version
 from frappe_manager.output_manager import OutputHandler, blocks, get_global_output_handler, spinner, temporary_stop
@@ -693,7 +694,12 @@ def app_callback(
 
             global_services_version = fm_config_manager.get_system_migration_version()
             current_version = Version(get_current_fm_version())
-            infra_needs_migration = global_services_version < current_version
+            # Behind by number is not the same as having work: a release that ships no migration
+            # still raises the number, and asking the number alone told every host on the previous
+            # one to migrate, draining its queues and raising a maintenance page to run zero steps.
+            infra_needs_migration = global_services_version < current_version and migration_steps_exist(
+                global_services_version, current_version, get_global_output_handler()
+            )
 
             bench_needs_migration_flag = False
             bench_version = None
