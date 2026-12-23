@@ -144,26 +144,44 @@ def containers() -> dict:
     return out
 
 
+# The proxy's certificate links are written for the container, so their targets are absolute
+# paths INSIDE it. From the host they look broken; this is where that prefix really lives.
+CONTAINER_SSL = "/usr/share/nginx/"
+
+
+def _on_host(crt: Path, services_dir: Path) -> Path | None:
+    """The file a certificate link actually names, read from the host."""
+    if crt.exists():
+        return crt
+    if not crt.is_symlink():
+        return None
+    target = str(crt.readlink())
+    if target.startswith(CONTAINER_SSL):
+        candidate = services_dir / "nginx-proxy" / target[len(CONTAINER_SSL) :]
+        return candidate if candidate.exists() else None
+    return None
+
+
 def certificates(services_dir: Path) -> dict:
     """Every certificate the proxy can serve, by file: who it is for and when it dies."""
     out = {}
     for crt in sorted(services_dir.rglob("*.crt")):
-        # A link whose target is gone is itself worth recording: the proxy may still name it,
-        # and a capture that dies here records nothing at all about the host.
-        if not crt.exists():
-            out[str(crt.relative_to(services_dir))] = {
-                "<dangling link>": str(crt.readlink()) if crt.is_symlink() else None
-            }
+        key = str(crt.relative_to(services_dir))
+        real = _on_host(crt, services_dir)
+        if real is None:
+            # A link nothing resolves is itself worth recording: the proxy still names it.
+            out[key] = {"<unresolvable link>": str(crt.readlink()) if crt.is_symlink() else None}
             continue
-        text = run("openssl", "x509", "-in", str(crt), "-noout", "-subject", "-enddate", "-ext", "subjectAltName")
+        text = run("openssl", "x509", "-in", str(real), "-noout", "-subject", "-enddate", "-ext", "subjectAltName")
         names = sorted(set(re.findall(r"DNS:([^\s,]+)", text)))
         end = re.search(r"notAfter=(.+)", text)
-        issuer = run("openssl", "x509", "-in", str(crt), "-noout", "-issuer")
-        out[str(crt.relative_to(services_dir))] = {
+        issuer = run("openssl", "x509", "-in", str(real), "-noout", "-issuer")
+        out[key] = {
             "domains": names,
             "not_after": end.group(1).strip() if end else None,
             "issuer": issuer.replace("issuer=", "").strip() or None,
-            "fingerprint": digest(crt.read_bytes()),
+            "fingerprint": digest(real.read_bytes()),
+            "via_container_path": real != crt,
         }
     return out
 
@@ -300,8 +318,47 @@ def bench_state(bench_dir: Path) -> dict:
         "supervisor_confs": sorted(p.name for p in (workspace / "config").glob("*.conf"))
         if (workspace / "config").is_dir()
         else [],
+        # Everything else sitting in the bench directory: deployer overlays, recovery logs,
+        # whatever a person left there. A file fm does not write is a file fm will not carry.
+        "bench_dir_files": sorted(
+            p.name
+            for p in bench_dir.iterdir()
+            if p.name not in {"workspace", "backups", "logs", "configs", "bench_config.toml"}
+        ),
+        "bench_config_dir_files": sorted(p.name for p in (workspace / "config").iterdir())
+        if (workspace / "config").is_dir()
+        else [],
+        "nginx_custom": sorted(p.name for p in (bench_dir / "configs" / "nginx" / "conf" / "custom").iterdir())
+        if (bench_dir / "configs" / "nginx" / "conf" / "custom").is_dir()
+        else [],
         "disk": run("du", "-sb", str(bench_dir), timeout=600).split("\t")[0],
     }
+
+
+def host_scripts(home: Path) -> dict:
+    """Shell scripts around the host, and whether each names the bench folder by its old name.
+
+    These are the host's own automation -- backups, pruning, log rotation -- and nothing in fm
+    updates them. A script that spells out `frappe/sites` keeps running after the folder is
+    renamed and silently does its work on a path that no longer exists.
+    """
+    out = {}
+    maintenance = home / "maintenance"
+    found = list(maintenance.glob("*.sh")) if maintenance.is_dir() else []
+    found += list(home.parent.glob("*.sh"))
+    for script in sorted(found):
+        try:
+            text = script.read_text(errors="replace")
+        except OSError as e:
+            out[str(script)] = {"<unreadable>": str(e)}
+            continue
+        out[str(script)] = {
+            "digest": digest(text),
+            "lines": text.count("\n") + 1,
+            "names_sites_folder": "frappe/sites" in text,
+            "names_benches_folder": "frappe/benches" in text,
+        }
+    return out
 
 
 def domains_of(state: dict) -> list[str]:
@@ -313,8 +370,16 @@ def domains_of(state: dict) -> list[str]:
     """
     names = set(state.get("sites", {}))
     config = state.get("bench_config") or {}
+    # Both shapes, because this file is read on both sides of the 1.0.0 migration: before it,
+    # aliases sit at the top level and certificates in `ssl_certificates`; after it, aliases move
+    # under each `[sites]` entry and certificates into `[ssl].certificates`. Reading only one
+    # shape makes a domain that merely MOVED look like a domain that disappeared.
     names.update(config.get("alias_domains") or [])
-    for cert in config.get("ssl_certificates") or []:
+    for site_entry in (config.get("sites") or {}).values():
+        if isinstance(site_entry, dict):
+            names.update(site_entry.get("alias_domains") or [])
+    certs = [*(config.get("ssl_certificates") or []), *((config.get("ssl") or {}).get("certificates") or [])]
+    for cert in certs:
         if isinstance(cert, dict):
             names.add(cert.get("domain"))
             names.update(cert.get("alias_domains") or [])
@@ -351,6 +416,7 @@ def capture(probe_http: bool, probe_db: bool) -> dict:
             "crontab": [
                 line for line in run("crontab", "-l").splitlines() if line.strip() and not line.strip().startswith("#")
             ],
+            "scripts": host_scripts(home),
         },
         "fm": {
             "bench_root": str(root),

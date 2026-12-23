@@ -184,6 +184,21 @@ def main(argv: list[str] | None = None) -> int:
         pin_workers_to_current_deployment(bench.workers)
         bench.workers.docker_client.compose.up(services=[], detach=True, pull="never", force_recreate=True)
 
+    # The bake produces new asset filenames, and Frappe serves HTML carrying the OLD ones out of
+    # redis until the cache is cleared -- measured on a converted bench: the site answered 200
+    # while every stylesheet it asked for 404'd. `fmx switch` clears the cache for the same
+    # reason; a conversion is the first deploy and needs it just as much.
+    for site in bench.bench_config.sites or {}:
+        clear = " ".join([*bench.app_manager.bench_cli_cmd, "--site", site, "clear-cache"])
+        try:
+            bench.app_manager._container_run(clear)  # noqa: SLF001 -- the bench's own exec helper, as bench_orchestrator.py uses it
+            output.print(f"Cleared the asset and route cache for {site}")
+        except Exception as e:
+            output.warning(
+                f"Could not clear {site}'s cache ({e}). Its pages will ask for the previous build's "
+                f"assets until you run: fmx shell {args.bench} -c 'bench --site {site} clear-cache'"
+            )
+
     workspace = bench.path / "workspace" / "frappe-bench"
     output.effect(f"{args.bench} now runs {app_image}")
     output.print(f"Its apps and env folders under {workspace} are no longer read by anything; the image carries them.")
