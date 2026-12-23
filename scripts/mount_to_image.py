@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Convert an existing mount-runtime bench to image runtime, in place.
+
+fmx fixes runtime at create: `fmx create --runtime` decides it, `fmx bake` refuses to hand an
+image to a mount bench, and no command changes it afterwards. This does what create would have
+done, for a bench that already exists and already holds data.
+
+The two runtimes differ in exactly two things: which image each service runs, and what is bound
+into it. Mount binds ./workspace whole; image binds workspace/frappe-bench's sites, logs and
+config -- directories the mount bench already has, with the same content, at the same container
+paths. So the site tree stays where it is and the database is never touched.
+
+Unsupported path: this writes the bench's own record and re-renders its compose through fmx's
+objects, and asks the model to validate the result rather than bypassing it. Prove it on a bench
+you can lose before running it on one you cannot.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("bench", help="Bench name, as 'fmx list' shows it.")
+    parser.add_argument(
+        "--image",
+        default=None,
+        help="Image repository to bake into, without a tag. Defaults to the bench's [image], else fmx-local/<bench>.",
+    )
+    parser.add_argument("--tag", default=None, help="Tag to build. Default: bake's own <timestamp>-<sha>.")
+    parser.add_argument(
+        "--app-image",
+        default=None,
+        help="Skip the bake and adopt an image that already exists (repo:tag). Its companion is <repo>-nginx:<tag> unless --nginx-image says otherwise.",
+    )
+    parser.add_argument("--nginx-image", default=None, help="Companion assets image (repo:tag).")
+    parser.add_argument(
+        "--disable-developer-mode",
+        action="store_true",
+        help="Turn developer_mode off as part of the conversion. An image bench cannot run with it on: DocType authoring writes app files into a container layer the next deploy discards.",
+    )
+    parser.add_argument("--dry-run", action="store_true", help="Say what would change and build nothing.")
+    parser.add_argument(
+        "--no-recreate",
+        action="store_true",
+        help="Write the record and the compose, but leave the containers alone. They keep running the mount shape until the next start.",
+    )
+    return parser.parse_args(argv)
+
+
+def _refusal(config, bench_name: str, disable_developer_mode: bool) -> str | None:
+    """Why this bench cannot be converted, or None."""
+    from frappe_manager.site_manager.bench_config import BenchRuntime
+
+    if config.runtime == BenchRuntime.image:
+        return f"'{bench_name}' already runs an image. Nothing to convert."
+    if config.developer_mode and not disable_developer_mode:
+        return (
+            f"'{bench_name}' runs with developer_mode on, which an image bench cannot: DocType "
+            f"authoring writes app files into the container layer and the next deploy discards them. "
+            f"Pass --disable-developer-mode to turn it off as part of the conversion, or leave this "
+            f"bench on mount."
+        )
+    return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parse_args(argv)
+
+    from frappe_manager.output_manager.globals import set_global_output_handler
+    from frappe_manager.output_manager.rich_output import RichOutputHandler
+
+    output = RichOutputHandler()
+    set_global_output_handler(output)
+
+    from frappe_manager import CLI_BENCH_CONFIG_FILE_NAME, CLI_BENCHES_DIRECTORY
+    from frappe_manager.services_manager.services import ServicesManager
+    from frappe_manager.site_manager.bench_config import BenchConfig, BenchRuntime, Deployment, Deployments
+    from frappe_manager.site_manager.site import Bench
+    from frappe_manager.utils.helpers import ImageRef
+
+    config_path: Path = CLI_BENCHES_DIRECTORY / args.bench / CLI_BENCH_CONFIG_FILE_NAME
+    if not config_path.exists():
+        output.display_error(f"Bench '{args.bench}' not found ({config_path} missing).")
+        return 2
+
+    config = BenchConfig.import_from_toml(config_path)
+
+    refusal = _refusal(config, args.bench, args.disable_developer_mode)
+    if refusal:
+        output.display_error(refusal)
+        return 2
+
+    repo = args.image or config.image or f"fmx-local/{args.bench}"
+
+    if args.dry_run:
+        output.print(f"{args.bench}: mount -> image")
+        output.print(f"  image      {args.app_image or f'{repo}:<baked tag>'}")
+        output.print("  binds      ./workspace  ->  workspace/frappe-bench's sites, logs, config")
+        if config.developer_mode:
+            output.print("  developer_mode  true -> false")
+        output.print("  the site tree, the database and the certificates are untouched")
+        return 0
+
+    # init() is what builds the proxy paths and the database manager a Bench reads on
+    # construction; the CLI's own callback does this before any command runs.
+    services = ServicesManager(output_handler=output)
+    services.init()
+    bench = Bench.get_object(args.bench, services, output_handler=output)
+
+    if args.app_image:
+        app_image = args.app_image
+        nginx_image = args.nginx_image
+        if not nginx_image:
+            ref = ImageRef.parse(app_image)
+            if not ref.tag:
+                output.display_error(f"--app-image {app_image} names no tag, so its companion cannot be derived.")
+                return 2
+            nginx_image = f"{ref.name}-nginx:{ref.tag}"
+    else:
+        from frappe_manager.site_manager.modules.bake import BakeManager
+
+        bench.bench_config.image = repo
+        bake_manager = BakeManager(bench.bench_config, output_handler=output)
+        app_image = bake_manager.bake(tag=args.tag, push=False, nginx_tag=args.nginx_image)
+        nginx_image = bake_manager.nginx_tag
+
+    now = datetime.now(UTC).isoformat()
+
+    bench.bench_config.runtime = BenchRuntime.image
+    bench.bench_config.image = repo
+    if args.disable_developer_mode:
+        bench.bench_config.developer_mode = False
+
+    deployments = bench.bench_config.deployments or Deployments()
+    deployments.current = Deployment(
+        app_image=app_image,
+        nginx_image=nginx_image,
+        deployed_at=now,
+        migrate_status="skipped",
+    )
+    deployments.last_at = now
+    deployments.history = [*deployments.history, deployments.current]
+    bench.bench_config.deployments = deployments
+
+    # The model holds the runtime rules (an image reference that names a version, no developer
+    # mode); asking it here means a half-converted bench is refused before anything is written.
+    bench.bench_config.assert_runtime_coherent()
+    bench.save_bench_config(print_message=False)
+
+    # A mount bench's sites/assets is a real directory of build output; an image bench needs
+    # fmx's symlink to the assets baked OUTSIDE the sites bind. fmx refuses to replace a real
+    # directory there (it may be user data), so the conversion moves it aside and lets the
+    # render put the link in its place -- left alone, every asset 404s.
+    sites_assets = bench.path / "workspace" / "frappe-bench" / "sites" / "assets"
+    if sites_assets.exists() and not sites_assets.is_symlink():
+        stale = sites_assets.with_name(f"assets.mount-{now[:19].replace(':', '')}")
+        sites_assets.rename(stale)
+        output.print(f"Moved the workspace's built assets to {stale.name}; the image carries its own.")
+
+    bench.docker_ops.render_image_compose(app_image, nginx_image)
+    bench.workers.generate_compose()
+
+    if args.no_recreate:
+        output.print(f"{args.bench} is recorded as an image bench; its containers still run the mount shape.")
+        output.print(f"Apply it with: fmx restart {args.bench} --recreate")
+        return 0
+
+    bench.docker_ops.start(services=[], force_recreate=True, pull="never")
+
+    from frappe_manager.site_manager.modules.deploy_orchestrator import pin_workers_to_current_deployment
+
+    # The workers live in their own compose file, which the main `up` never touches: left alone
+    # they keep running the stock mount image while the web tier runs the bake -- one bench
+    # split across two images, with nothing reporting it.
+    if bench.workers.compose_file_manager.exists():
+        pin_workers_to_current_deployment(bench.workers)
+        bench.workers.docker_client.compose.up(services=[], detach=True, pull="never", force_recreate=True)
+
+    workspace = bench.path / "workspace" / "frappe-bench"
+    output.effect(f"{args.bench} now runs {app_image}")
+    output.print(f"Its apps and env folders under {workspace} are no longer read by anything; the image carries them.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
