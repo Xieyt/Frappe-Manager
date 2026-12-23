@@ -82,8 +82,8 @@ def _refuse_if_already_served(services_manager, domain: str, output) -> None:
         if domain in bench.bench_config.domains:
             output.display_error(
                 f"'{domain}' is served by bench '{bench_name}', so it is not an external domain. "
-                f"--standalone is for domains with no bench behind them; issue this one against the bench "
-                f"with 'fmx ssl add {bench_name}/{domain}'."
+                f"'external/DOMAIN' is for domains with no bench behind them; issue this one against "
+                f"the bench with 'fmx ssl add {bench_name}/{domain}'."
             )
             raise typer.Exit(1)
 
@@ -91,7 +91,7 @@ def _refuse_if_already_served(services_manager, domain: str, output) -> None:
         output.display_error(
             f"'{domain}' already has a backend in the proxy (a container publishing VIRTUAL_HOST={domain}), "
             f"so it needs no standalone placeholder: adding one would answer 503 in front of that container. "
-            f"Point 'fmx ssl add --standalone' at a domain with no backend yet."
+            f"Point 'fmx ssl add external/<domain>' at a domain with no backend yet."
         )
         raise typer.Exit(1)
 
@@ -157,8 +157,8 @@ def _add_external_certificate(
     if external_manager.domain_exists(domain):
         output.display_error(f"Certificate already exists for external domain '{domain}'")
         output.print("To update certificate:", emoji_code="")
-        blocks.hint(output, f"fmx ssl remove --standalone {domain}", because="removes the existing certificate")
-        blocks.hint(output, f"fmx ssl add --standalone {domain}", because="adds the new one")
+        blocks.hint(output, f"fmx ssl remove external/{domain}", because="removes the existing certificate")
+        blocks.hint(output, f"fmx ssl add external/{domain}", because="adds the new one")
         raise typer.Exit(1)
 
     _refuse_if_already_served(services_manager, domain, output)
@@ -291,7 +291,7 @@ def _add_external_certificate(
                 output.warning(
                     f"Failed to remove leftover nginx config at {standalone_nginx.config_path(domain)}: "
                     f"{cleanup_error}. A vhost with no certificate can break proxy reloads and bench "
-                    f"startup; run 'fmx ssl remove --standalone {domain}' to clear it"
+                    f"startup; run 'fmx ssl remove external/{domain}' to clear it"
                 )
             raise cert_error
 
@@ -325,7 +325,7 @@ def _add_external_certificate(
                 except Exception as cert_cleanup_error:
                     output.warning(
                         f"Failed to remove leftover certificate for {domain} from {storage_config.certs_dir}: "
-                        f"{cert_cleanup_error}. Run 'fmx ssl remove --standalone {domain}' to clear it"
+                        f"{cert_cleanup_error}. Run 'fmx ssl remove external/{domain}' to clear it"
                     )
                 try:
                     ProxyDropins.for_services_path(services_manager.path).remove(domain, "acme-challenge")
@@ -336,13 +336,13 @@ def _add_external_certificate(
                     output.warning(
                         f"Failed to remove leftover nginx config at {standalone_nginx.config_path(domain)}: "
                         f"{cleanup_error}. A vhost with no certificate can break proxy reloads and bench "
-                        f"startup; run 'fmx ssl remove --standalone {domain}' to clear it"
+                        f"startup; run 'fmx ssl remove external/{domain}' to clear it"
                     )
                 raise post_cert_error
         else:
             # A test-CA rehearsal persists nothing, so the temporary ACME-challenge vhost from step 1 must
             # go as well: left behind it is an invisible standalone vhost that neither
-            # `fm ssl remove --standalone` nor `fm ssl list --standalone` can reach, because
+            # `fm ssl remove external/DOMAIN` nor `fm ssl list external` can reach, because
             # the domain was never written to external_domains.toml.
             output.change_head("Cleaning up rehearsal nginx configuration")
             standalone_nginx.remove_config(domain)
@@ -400,7 +400,7 @@ def _add_external_certificate(
     except Exception as e:
         output.display_error(
             f"Failed to add certificate for {domain}: {e}. If this left an nginx configuration "
-            f"behind, 'fmx ssl remove --standalone {domain}' cleans it up."
+            f"behind, 'fmx ssl remove external/{domain}' cleans it up."
         )
         raise typer.Exit(1)
 
@@ -422,7 +422,7 @@ def _remove_external_certificate(ctx: typer.Context, domain: str, yes: bool):
         if orphan.config_state(domain) is not None:
             output.warning(
                 f"'{domain}' has an fmx nginx configuration but no certificate recorded: "
-                f"left behind by an interrupted 'fmx ssl add --standalone'."
+                f"left behind by an interrupted 'fmx ssl add external/{domain}'."
             )
             if not yes:
                 choice = output.prompt_ask(
@@ -494,7 +494,7 @@ def _remove_external_certificate(ctx: typer.Context, domain: str, yes: bool):
     except Exception as e:
         output.display_error(
             f"Failed to remove certificate for {domain}: {e}. Re-running "
-            f"'fmx ssl remove --standalone {domain}' finds and cleans up anything left behind."
+            f"'fmx ssl remove external/{domain}' finds and cleans up anything left behind."
         )
         raise typer.Exit(1)
 
@@ -723,14 +723,14 @@ def _list_external_certificates(ctx: typer.Context):
         output.print("No external domains or SSL certificates configured", emoji_code=":information:")
         output.print("", emoji_code="")
         output.print("To add an external certificate:", emoji_code="")
-        output.print("  fmx ssl add --standalone <domain>", emoji_code="")
+        output.print("  fmx ssl add external/<domain>", emoji_code="")
         return
 
     output.print_data(railcard.cards([_external_certificate_card(row) for row in rows]))
 
     if any(row["status"] == "no_ssl" for row in rows):
         output.info("\n[fm.warn]💡 Tip: Add SSL certificates for non-SSL domains:[/fm.warn]", emoji_code="")
-        output.info("[fm.muted]  fmx ssl add --standalone <domain>[/fm.muted]", emoji_code="")
+        output.info("[fm.muted]  fmx ssl add external/<domain>[/fm.muted]", emoji_code="")
 
 
 def _renew_external_certificate(ctx: typer.Context, domain: str, test_ca: bool, force: bool = False):
@@ -745,7 +745,7 @@ def _renew_external_certificate(ctx: typer.Context, domain: str, test_ca: bool, 
 
     if not external_manager.domain_exists(domain):
         output.display_error(f"No external certificate found for domain '{domain}'")
-        output.print("To list external certificates: fmx ssl list --standalone", emoji_code="")
+        output.print("To list external certificates: fmx ssl list external", emoji_code="")
         raise typer.Exit(2)
 
     # The HTTP-01 challenge is answered by the `location ^~ /.well-known/acme-challenge/` inside
@@ -781,12 +781,12 @@ def _renew_external_certificate(ctx: typer.Context, domain: str, test_ca: bool, 
         return
 
     # A custom certificate has no bytes fm could renew from; the bench path warns the same
-    # way. Exit 0: on a scheduled `ssl renew all --standalone` this is advice, not a failure.
+    # way. Exit 0: on a scheduled `ssl renew external` this is advice, not a failure.
     except SSLCertificateManualRenewalRequired as e:
         output.warning(e.message)
         output.print(
-            f"  Re-import: fmx ssl remove --standalone {domain} --yes, then "
-            f"fmx ssl add {domain} --standalone --custom --cert <file> --key <file>",
+            f"  Re-import: fmx ssl remove external/{domain} --yes, then "
+            f"fmx ssl add external/{domain} --custom --cert <file> --key <file>",
             emoji_code="",
         )
         return

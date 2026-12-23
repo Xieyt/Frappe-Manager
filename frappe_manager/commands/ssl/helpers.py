@@ -1,10 +1,25 @@
 import typer
 
 from frappe_manager.output_manager import OutputHandler, get_global_output_handler
+from frappe_manager.utils.callbacks import RESERVED_EXTERNAL_NAME
 
 
 def get_output_handler(ctx: typer.Context) -> OutputHandler:
     return get_global_output_handler()
+
+
+def split_ssl_address(address: str | None, domain: str | None = None) -> tuple[bool, str | None]:
+    """Route the `external` namespace before any bench logic runs.
+
+    `bench_domain_callback` has already split `BENCH[/DOMAIN]`, so `address` is the first segment
+    and `domain` the second. `external` alone means every external domain (`domain` is None);
+    `external/DOMAIN` means one. Anything else is bench mode, and `address` passes through
+    unchanged as the remainder, because `fmx ssl` reserves `external` as a bench name the same way
+    it reserves `all`.
+    """
+    if address == RESERVED_EXTERNAL_NAME:
+        return True, domain
+    return False, address
 
 
 # Shared by the bench and external certificate cards so both grammars agree on what each row's

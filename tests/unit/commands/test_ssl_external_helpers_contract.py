@@ -230,8 +230,8 @@ def test_add_rejects_domain_that_already_has_a_certificate(h):
     h.output.display_error.assert_called_once_with(f"Certificate already exists for external domain '{DOMAIN}'")
     assert h.prints() == [
         "To update certificate:",
-        f"Run 'fmx ssl remove --standalone {DOMAIN}' -- removes the existing certificate",
-        f"Run 'fmx ssl add --standalone {DOMAIN}' -- adds the new one",
+        f"Run 'fmx ssl remove external/{DOMAIN}' -- removes the existing certificate",
+        f"Run 'fmx ssl add external/{DOMAIN}' -- adds the new one",
     ]
     h.SSLStorageConfig.assert_not_called()
 
@@ -583,7 +583,7 @@ def test_add_issuance_failure_removes_nginx_config_and_exits(h):
     h.external_manager.add_domain.assert_not_called()
     h.output.display_error.assert_called_once_with(
         f"Failed to add certificate for {DOMAIN}: acme boom. If this left an nginx configuration "
-        f"behind, 'fmx ssl remove --standalone {DOMAIN}' cleans it up."
+        f"behind, 'fmx ssl remove external/{DOMAIN}' cleans it up."
     )
     assert "Cleaning up after certificate generation failure" in h.heads()
     # Issuance cleanup does NOT try to remove a certificate: there is none yet.
@@ -602,13 +602,13 @@ def test_add_issuance_failure_with_failing_cleanup_warns_with_the_leftover_path(
     h.output.warning.assert_called_once_with(
         f"Failed to remove leftover nginx config at {h.standalone_nginx.config_path(DOMAIN)}: "
         "cleanup boom. A vhost with no certificate can break proxy reloads and bench "
-        f"startup; run 'fmx ssl remove --standalone {DOMAIN}' to clear it"
+        f"startup; run 'fmx ssl remove external/{DOMAIN}' to clear it"
     )
     h.output.debug.assert_not_called()
     # the original error, not the cleanup error, is what the user is told about
     h.output.display_error.assert_called_once_with(
         f"Failed to add certificate for {DOMAIN}: acme boom. If this left an nginx configuration "
-        f"behind, 'fmx ssl remove --standalone {DOMAIN}' cleans it up."
+        f"behind, 'fmx ssl remove external/{DOMAIN}' cleans it up."
     )
 
 
@@ -626,7 +626,7 @@ def test_add_https_config_failure_also_revokes_the_issued_certificate(h):
     assert "Cleaned up nginx configuration and certificate" in h.effects()
     h.output.display_error.assert_called_once_with(
         f"Failed to add certificate for {DOMAIN}: https boom. If this left an nginx configuration "
-        f"behind, 'fmx ssl remove --standalone {DOMAIN}' cleans it up."
+        f"behind, 'fmx ssl remove external/{DOMAIN}' cleans it up."
     )
     h.external_manager.add_domain.assert_not_called()
     # A clean cleanup has nothing left to warn about.
@@ -642,7 +642,7 @@ def test_add_https_reload_failure_takes_the_same_cleanup_path(h):
     h.cert_manager.remove_certificate_by_domain.assert_called_once_with(DOMAIN)
     h.output.display_error.assert_called_once_with(
         f"Failed to add certificate for {DOMAIN}: reload boom. If this left an nginx configuration "
-        f"behind, 'fmx ssl remove --standalone {DOMAIN}' cleans it up."
+        f"behind, 'fmx ssl remove external/{DOMAIN}' cleans it up."
     )
 
 
@@ -655,7 +655,7 @@ def test_add_https_cert_cleanup_failure_warns_with_the_cert_store_path(h):
 
     h.output.warning.assert_called_once_with(
         f"Failed to remove leftover certificate for {DOMAIN} from {h.storage_config.certs_dir}: "
-        f"revoke boom. Run 'fmx ssl remove --standalone {DOMAIN}' to clear it"
+        f"revoke boom. Run 'fmx ssl remove external/{DOMAIN}' to clear it"
     )
     h.output.debug.assert_not_called()
     # Regression: a failing certificate removal must not abort the rest of the cleanup. The whole
@@ -677,7 +677,7 @@ def test_add_https_nginx_cleanup_failure_warns_with_the_leftover_path(h):
     h.output.warning.assert_called_once_with(
         f"Failed to remove leftover nginx config at {h.standalone_nginx.config_path(DOMAIN)}: "
         "rm boom. A vhost with no certificate can break proxy reloads and bench "
-        f"startup; run 'fmx ssl remove --standalone {DOMAIN}' to clear it"
+        f"startup; run 'fmx ssl remove external/{DOMAIN}' to clear it"
     )
     h.output.debug.assert_not_called()
     # The certificate is still removed even though the nginx cleanup failed afterwards.
@@ -812,7 +812,7 @@ def test_remove_aborts_when_domain_config_vanished(h):
     assert exc.value.exit_code == 1
     h.output.display_error.assert_called_once_with(
         f"Failed to remove certificate for {DOMAIN}: Domain config not found for {DOMAIN}. "
-        f"Re-running 'fmx ssl remove --standalone {DOMAIN}' finds and cleans up anything left behind."
+        f"Re-running 'fmx ssl remove external/{DOMAIN}' finds and cleans up anything left behind."
     )
     h.external_manager.to_ssl_certificate.assert_not_called()
 
@@ -827,7 +827,7 @@ def test_remove_aborts_when_certificate_object_cannot_be_rebuilt(h):
     assert exc.value.exit_code == 1
     h.output.display_error.assert_called_once_with(
         f"Failed to remove certificate for {DOMAIN}: Could not create certificate object for "
-        f"{DOMAIN}. Re-running 'fmx ssl remove --standalone {DOMAIN}' finds and cleans up anything "
+        f"{DOMAIN}. Re-running 'fmx ssl remove external/{DOMAIN}' finds and cleans up anything "
         "left behind."
     )
     h.SSLCertificateManager.assert_not_called()
@@ -843,7 +843,7 @@ def test_remove_failure_leaves_the_toml_entry_in_place(h):
     assert exc.value.exit_code == 1
     h.output.display_error.assert_called_once_with(
         f"Failed to remove certificate for {DOMAIN}: rm boom. Re-running "
-        f"'fmx ssl remove --standalone {DOMAIN}' finds and cleans up anything left behind."
+        f"'fmx ssl remove external/{DOMAIN}' finds and cleans up anything left behind."
     )
     h.external_manager.remove_domain.assert_not_called()
 
@@ -856,7 +856,7 @@ def test_renew_rejects_unknown_domain_with_a_list_hint(h):
 
     assert exc.value.exit_code == 2
     h.output.display_error.assert_called_once_with(f"No external certificate found for domain '{DOMAIN}'")
-    assert h.prints() == ["To list external certificates: fmx ssl list --standalone"]
+    assert h.prints() == ["To list external certificates: fmx ssl list external"]
 
 
 def test_renew_repairs_a_missing_vhost_before_the_challenge(h):
@@ -981,7 +981,7 @@ def test_renew_treats_a_not_due_certificate_as_a_warning_not_a_failure(h):
 
 
 def test_renew_all_does_not_report_healthy_domains_as_failures(h):
-    """Consequence of the above for `--standalone --all`: the degraded
+    """Consequence of the above for `renew external`: the degraded
     'Failed to renew <domain>: 1' (the caught object was the typer.Exit) is gone."""
     h.external_manager.domain_exists.return_value = True
     h.external_manager.list_domains.return_value = [SimpleNamespace(domain=DOMAIN)]
@@ -1026,7 +1026,7 @@ def test_renew_all_warns_and_continues_when_one_domain_fails(h):
     """Best effort across the fleet, then a nonzero exit.
 
     The old assertions stopped at the warning and let the function return normally, which is the
-    defect: a cron-driven `fm ssl renew --standalone --all` reported success while certificates
+    defect: a cron-driven `fm ssl renew external` reported success while certificates
     expired. Every domain is still attempted; the failure is reported at the end.
     """
     h.external_manager.list_domains.return_value = [
@@ -1291,7 +1291,7 @@ def test_list_with_nothing_configured_prints_the_getting_started_hint(h, listing
         "No external domains or SSL certificates configured",
         "",
         "To add an external certificate:",
-        "  fmx ssl add --standalone <domain>",
+        "  fmx ssl add external/<domain>",
     ]
     listing.cards_fn.assert_not_called()
     h.output.print_data.assert_not_called()
@@ -1427,7 +1427,7 @@ def test_list_appends_detected_domains_without_ssl_and_a_tip(h, listing):
     assert _facts(no_ssl_card) == {}
     assert h.infos() == [
         "\n[fm.warn]💡 Tip: Add SSL certificates for non-SSL domains:[/fm.warn]",
-        "[fm.muted]  fmx ssl add --standalone <domain>[/fm.muted]",
+        "[fm.muted]  fmx ssl add external/<domain>[/fm.muted]",
     ]
 
 
@@ -1645,7 +1645,7 @@ def _guard(h, bench_domains=(), proxy_domains=()):
 
 
 def test_guard_refuses_a_domain_a_bench_already_serves(h):
-    """The failure this exists for: `fm ssl add <bench domain> --standalone` wrote a placeholder
+    """The failure this exists for: `fm ssl add <bench domain>` under `external/` wrote a placeholder
     over the bench's own server_name and the site started answering 503 mid-command."""
     with pytest.raises(typer.Exit) as exc:
         _guard(h, bench_domains=[DOMAIN])
@@ -1791,7 +1791,7 @@ class TestStandaloneIssuerParity:
 
 class TestExternalRenewManualImport:
     def test_a_custom_domain_renewal_is_advice_not_a_failure(self, h):
-        """fm holds no bytes to renew a custom import from; a scheduled `renew all --standalone`
+        """fm holds no bytes to renew a custom import from; a scheduled `renew external`
         must report the re-import instruction and exit 0, not count the domain as failed."""
         from frappe_manager.ssl_manager.certificate_exceptions import SSLCertificateManualRenewalRequired
 

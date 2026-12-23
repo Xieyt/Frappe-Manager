@@ -22,9 +22,8 @@ DOMAIN = "example.com"
 
 
 def _ctx(domain: str | None = DOMAIN):
-    # `domain` is the address's second segment, set by `bench_domain_callback`. A standalone call
-    # takes a BARE domain, so there is no second segment and this is None -- passing one makes
-    # standalone refuse the address shape before anything else is reached.
+    # `domain` is the address's second segment, set by `bench_domain_callback`. An
+    # `external/DOMAIN` call splits the domain here too, same as a bench's BENCH/DOMAIN.
     ctx = MagicMock(name="ctx")
     ctx.obj = {"services": MagicMock(name="services_manager"), "domain": domain}
     ctx.get_parameter_source.return_value = ParameterSource.DEFAULT
@@ -120,14 +119,14 @@ def test_custom_bypasses_the_http01_port_guard(add, tmp_path):
     issue.assert_called_once()
 
 
-def test_standalone_mode_is_also_refused_by_the_http01_port_guard(add):
-    """The standalone port-80 challenge location matters more here: a standalone domain's
+def test_the_external_namespace_is_also_refused_by_the_http01_port_guard(add):
+    """The external port-80 challenge location matters more here: an external domain's
     certificate is usually the only reason the block exists (proxy-front-design.md #4.4)."""
     output, _issue, external_issue, fm_config_manager = add
     fm_config_manager.import_from_toml.return_value = _fm_config(8080)
 
     with pytest.raises(typer.Exit) as exc:
-        add_certificate(_ctx(domain=None), address=DOMAIN, standalone=True)
+        add_certificate(_ctx(domain=DOMAIN), address="external")
 
     assert exc.value.exit_code == 1
     assert "--challenge http01" in _errors(output)[0]

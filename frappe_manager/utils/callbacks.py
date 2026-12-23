@@ -288,6 +288,9 @@ def bench_site_all_autocompletion_callback(incomplete: str = "") -> list[str]:
 RESERVED_BENCH_NAME = "all"
 """Refused as a bench name: a bare `all` is the address meaning every bench."""
 
+RESERVED_EXTERNAL_NAME = "external"
+"""Refused as a bench name: `fmx ssl` reserves `external[/DOMAIN]` for domains with no bench."""
+
 
 def _did_you_mean(typed: str, known: Iterable[str], cutoff: float = 0.6) -> str | None:
     """The closest real name to `typed`, or None when nothing is close enough to be worth
@@ -729,8 +732,8 @@ def bench_domain_callback(ctx: typer.Context, value: str | None) -> str | None:
     certificate and meaningless for a schema.
 
     Returns the bench UNCHANGED: no normalisation and no must-exist check, because these commands
-    also manage domains belonging to no bench at all (`--standalone`), and in that mode this
-    argument carries the external domain itself.
+    also manage domains belonging to no bench at all (the `external` address), and in that mode
+    this argument carries the external domain itself.
 
     The domain is NOT checked against the bench here. `bench_helpers` already does that with the
     bench loaded, and its refusal names the allowed domains and how to add one; doing it here would
@@ -750,10 +753,11 @@ def bench_domain_callback(ctx: typer.Context, value: str | None) -> str | None:
 def bench_served_domain_callback(ctx: typer.Context, value: str | None) -> str | None:
     """`BENCH[/DOMAIN]` where the bench MUST exist, unlike :func:`bench_domain_callback`.
 
-    The `ssl` commands can take a domain belonging to no bench at all under `--standalone`, which is
-    why their callback resolves nothing and checks nothing. A command with no such mode still wants
-    what every bench argument gives: the CWD fallback, the picker when the name is omitted, the
-    legacy `<name>.localhost` directory form, and a refusal naming the bench that is missing.
+    The `ssl` commands can take a domain belonging to no bench at all under the `external`
+    address, which is why their callback resolves nothing and checks nothing. A command with no
+    such namespace still wants what every bench argument gives: the CWD fallback, the picker when
+    the name is omitted, the legacy `<name>.localhost` directory form, and a refusal naming the
+    bench that is missing.
 
     The DOMAIN half is stashed unvalidated, on the same `ctx.obj["domain"]` key the ssl commands
     use. Checking it here would mean loading the bench config twice to say the same thing worse: the
@@ -823,7 +827,7 @@ def get_sorted_sites_list(sites_list: list[str]) -> list[str]:
 def prompt_for_bench_selection(current_value: str | None) -> str | None:
     """The bench menu for a command body rather than a parameter callback.
 
-    The `ssl` subcommands cannot resolve their bench in the callback, because `--standalone` gives
+    The `ssl` subcommands cannot resolve their bench in the callback, because the `external` address gives
     the same argument an external domain that belongs to no bench, so the refusal has to wait until
     the body knows which mode it is in. An unanswerable prompt is None here and the caller reports
     the address; :func:`_resolve_bench` raises instead.
@@ -857,10 +861,10 @@ def create_command_sitename_callback(ctx: typer.Context, sitename: str):
     """
     address = _parse_or_refuse(ctx, sitename)
 
-    if address.bench == RESERVED_BENCH_NAME:
-        # Checked before validate_sitename, which would turn it into `all.localhost`.
+    if address.bench in (RESERVED_BENCH_NAME, RESERVED_EXTERNAL_NAME):
+        # Checked before validate_sitename, which would turn it into `<name>.localhost`.
         raise typer.BadParameter(
-            f"'{RESERVED_BENCH_NAME}' is reserved as an address meaning every bench, so it cannot be a bench name"
+            f"'{address.bench}' is reserved as an address fmx ssl uses, so it cannot be a bench name"
         )
 
     if address.site is not None:

@@ -63,12 +63,12 @@ addressable here and are not in :data:`BenchSiteArgument`:
   check, for `fm ssl add` and `fm ssl remove`. They also manage certificates for
   domains that belong to no bench, so `sitename_callback`'s must-exist check would
   reject valid input; they resolve the bench themselves. It does no must-exist
-  check because `--standalone` puts an external domain in this same position.
+  check because `external/DOMAIN` puts an external domain in this same position.
 
 * :data:`BenchServedDomainArgument` -- the same second segment as
   :data:`BenchDomainArgument`, but the bench must EXIST. `fm ngrok` uses it: the
   tunnel rewrites the `Host:` header, and a host can be an alias, so the
-  population is domains rather than sites, but there is no standalone mode here
+  population is domains rather than sites, but there is no `external` namespace here
   to exempt from the must-exist check.
 
 * :data:`BenchDomainAllArgument` -- the same address as :data:`BenchDomainArgument`,
@@ -173,8 +173,8 @@ every site the bench serves."""
 BenchDomainArgument = Annotated[
     str | None,
     typer.Argument(
-        metavar="BENCH(/DOMAIN)",
-        help="Bench, or BENCH/DOMAIN to act on one hostname it serves. 'BENCH/all' means every domain of that bench; a bare domain is for --standalone.",
+        metavar="BENCH(/DOMAIN)|external",
+        help="Bench, or BENCH/DOMAIN to act on one hostname it serves. 'BENCH/all' means every domain of that bench; 'external/DOMAIN' is for a domain with no bench.",
         autocompletion=bench_domain_autocompletion_callback,
         callback=bench_domain_callback,
     ),
@@ -183,7 +183,7 @@ BenchDomainArgument = Annotated[
 
 The `ssl` commands use it: a certificate is keyed by domain, and a bench serves its sites' names
 AND their aliases, so the population is wider than `BenchSiteArgument`'s. It does no must-exist
-check, because `--standalone` puts an external domain in this same position."""
+check, because `external/DOMAIN` puts an external domain in this same position."""
 
 BenchServedDomainArgument = Annotated[
     str | None,
@@ -197,7 +197,7 @@ BenchServedDomainArgument = Annotated[
 """The same second segment as :data:`BenchDomainArgument`, but the bench must EXIST.
 
 Same metavar, different callback. The `ssl` commands accept a domain belonging to no bench under
-`--standalone`, so theirs cannot require one; a command without that mode keeps the CWD fallback,
+the `external` namespace, so theirs cannot require one; a command without that namespace keeps the CWD fallback,
 the picker and the missing-bench refusal that every other bench argument has. `fmx ngrok` uses it:
 the tunnel rewrites the `Host:` header, and a host can be an alias, so the population is domains
 rather than sites."""
@@ -205,8 +205,8 @@ rather than sites."""
 BenchDomainAllArgument = Annotated[
     str | None,
     typer.Argument(
-        metavar="BENCH(/DOMAIN)|all",
-        help="Bench, BENCH/DOMAIN for one hostname, 'BENCH/all' for every domain of that bench, or 'all' for every bench. A bare domain is for --standalone.",
+        metavar="BENCH(/DOMAIN)|all|external",
+        help="Bench, BENCH/DOMAIN for one hostname, 'BENCH/all' for every domain of that bench, 'all' for every bench, or 'external(/DOMAIN)' for an external domain.",
         autocompletion=bench_domain_autocompletion_callback,
         callback=bench_domain_callback,
     ),
@@ -223,7 +223,7 @@ to plain HTTP), while `fmx ssl renew all` is the whole point of having it."""
 BenchOnlyAllArgument = Annotated[
     str | None,
     typer.Argument(
-        metavar="BENCH|all",
+        metavar="BENCH|all|external",
         help="Bench, or 'all' for every bench and the external domains together. Required: there is no default bench to fall back on. Naming a single domain is refused: this reports every certificate the bench holds.",
         autocompletion=bench_domain_autocompletion_callback,
         callback=bench_domain_callback,

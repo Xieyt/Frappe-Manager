@@ -163,7 +163,7 @@ case_W3() {
     [[ "$before" == "$after" ]] || fail "self update-images --check changed the local image set"
 }
 
-describe W4 "ssl add --standalone --wait-for-dns polls the live resolver on its own real 30s/300s schedule before giving up -- the other half of G7's pair, which only covered --skip-dns-check"
+describe W4 "ssl add external/DOMAIN --wait-for-dns polls the live resolver on its own real 30s/300s schedule before giving up -- the other half of G7's pair, which only covered --skip-dns-check"
 case_W4() {
     local domain="e2ew4.invalid" cname="delegate.e2ew4.invalid"
     local confpath="$HOME/frappe/services/nginx-proxy/confd/zz-fm-standalone-${domain}.conf"
@@ -172,7 +172,7 @@ case_W4() {
     # This is the floor --wait-for-dns is measured against below.
     local t0 t1 baseline_elapsed
     t0=$(date +%s)
-    fmx_t 30 ssl add "$domain" --standalone --challenge dns01 --cname "$cname"
+    fmx_t 30 ssl add "external/$domain" --challenge dns01 --cname "$cname"
     t1=$(date +%s)
     baseline_elapsed=$((t1 - t0))
     expect_rc 1 "dns01 cname check, no wait flag, delegation cannot resolve"
@@ -186,7 +186,7 @@ case_W4() {
     # is the poll itself: the wall clock it actually spends talking to the live resolver, not a
     # mocked/instant refusal.
     t0=$(date +%s)
-    fmx_t 340 ssl add "$domain" --standalone --challenge dns01 --cname "$cname" --wait-for-dns
+    fmx_t 340 ssl add "external/$domain" --challenge dns01 --cname "$cname" --wait-for-dns
     t1=$(date +%s)
     local wait_elapsed=$((t1 - t0))
     expect_rc 1 "--wait-for-dns gives up once its own 300s budget runs out"

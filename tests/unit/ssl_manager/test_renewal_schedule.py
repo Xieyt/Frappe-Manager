@@ -65,7 +65,9 @@ class TestTheCommandCronRuns:
         assert command.startswith("/opt/fmx ")
 
     def test_the_standalone_entry_renews_external_domains(self):
-        assert "--standalone" in schedule.build_command("/opt/fmx", standalone=True)
+        assert schedule.build_command("/opt/fmx", standalone=True) == "/opt/fmx ssl renew external >> " + str(
+            schedule.log_path()
+        ) + " 2>&1"
 
     def test_a_recorded_binary_that_no_longer_exists_is_reported_as_broken(self):
         """An upgrade can move the binary; the failure is otherwise invisible until a cert dies."""

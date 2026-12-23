@@ -15,7 +15,7 @@ from frappe_manager.utils.callbacks import RESERVED_BENCH_NAME, prompt_for_bench
 from frappe_manager.utils.site import resolve_known_name
 
 from .external_helpers import _external_certificate_rows, _renew_all_external_certificates, _renew_external_certificate
-from .helpers import get_output_handler
+from .helpers import get_output_handler, split_ssl_address
 
 
 def _issuer(certificate_type: str, test_ca: bool) -> str:
@@ -103,9 +103,13 @@ def _external_renew_outcome(after: dict, before: dict | None, *, test_ca: bool) 
     detail="'all' goes where a bench name goes. One bench failing is reported and the rest still renew.",
 )
 @example(
-    "Renew an external domain",
-    "example.com --standalone",
-    detail="An external domain belongs to no bench, so it is named bare rather than as an address.",
+    "Renew every external domain",
+    "external",
+    detail="A bare external domain belongs to no bench, so it is named through the reserved 'external' address instead of a bench.",
+)
+@example(
+    "Renew one external domain",
+    "external/example.com",
 )
 @example(
     "Renew one that is not due yet",
@@ -114,7 +118,6 @@ def _external_renew_outcome(after: dict, before: dict | None, *, test_ca: bool) 
 def renew(
     ctx: typer.Context,
     address: BenchDomainAllArgument = None,
-    standalone: Annotated[bool, typer.Option("--standalone", help="Renew an external (non-bench) domain.")] = False,
     test_ca: Annotated[bool, typer.Option("--test-ca", help="Renew against Let's Encrypt's test CA (staging): real challenges and issuance, no production rate-limit cost; the live certificate and system stay untouched.")] = False,
     force: Annotated[bool, typer.Option("--force", help="Renew even when the certificate is not due.")] = False,
     json_result: JsonResultOption = False,
@@ -123,11 +126,11 @@ def renew(
     """
     Renew SSL certificates before they expire
 
-    Renews every certificate of one bench by default, or a single one when the address names a domain. 'all' covers every bench, and --standalone switches to the external Docker project domains.
+    Renews every certificate of one bench by default, or a single one when the address names a domain. 'all' covers every bench, and 'external' switches to the external Docker project domains.
 
     A certificate that is not yet due is reported and left alone, unless you pass --force.
 
-    A failing bench does not stop the run: the failure is reported, the remaining benches still renew, and the command exits nonzero naming every bench that failed, which is what a scheduled run should check. 'all' with --standalone reports and exits the same way across the external domains.
+    A failing bench does not stop the run: the failure is reported, the remaining benches still renew, and the command exits nonzero naming every bench that failed, which is what a scheduled run should check. 'external' reports and exits the same way across the external domains.
     """
 
     if json_result:
@@ -137,15 +140,10 @@ def renew(
     # The address's second segment, put there by `bench_domain_callback`.
     domain = ctx.obj.get("domain") if ctx.obj else None
 
-    if standalone:
-        if domain:
-            output = get_output_handler(ctx)
-            output.display_error(
-                "An external domain belongs to no bench, so --standalone takes a bare domain: "
-                f"use 'fmx ssl renew {domain} --standalone'."
-            )
-            raise typer.Exit(2)
-        if address == RESERVED_BENCH_NAME:
+    is_external, external_domain = split_ssl_address(address, domain)
+
+    if is_external:
+        if external_domain is None:
             output = get_output_handler(ctx)
             wants_data = output.wants_structured_data
             services_manager = ctx.obj["services"]
@@ -170,18 +168,14 @@ def renew(
             if exit_error is not None:
                 raise exit_error
             return
-        if not address:
-            output = get_output_handler(ctx)
-            output.display_error("Domain required for standalone renewal")
-            output.data_raw(ctx.get_help())
-            raise typer.Exit(2)
-        _renew_external_certificate(ctx, address, test_ca, force)
+
+        _renew_external_certificate(ctx, external_domain, test_ca, force)
 
         output = get_output_handler(ctx)
         if output.wants_structured_data:
             services_manager = ctx.obj["services"]
             row = next(
-                (r for r in _external_certificate_rows(services_manager, output) if r["domain"] == address),
+                (r for r in _external_certificate_rows(services_manager, output) if r["domain"] == external_domain),
                 None,
             )
             if row:

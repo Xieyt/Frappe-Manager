@@ -14,7 +14,7 @@ from frappe_manager.utils.process_lock import bench_lock_scope
 
 from .bench_helpers import _add_bench_certificate, _prompt_for_domain, _resolve_domains
 from .external_helpers import _add_external_certificate, _external_certificate_rows
-from .helpers import get_output_handler
+from .helpers import get_output_handler, split_ssl_address
 from .schedule_helpers import offer_schedule
 
 
@@ -71,7 +71,7 @@ def _refuse_http01_on_a_moved_proxy(ctx, challenge, dev: bool, custom: bool) -> 
 )
 @example(
     "Issue for an external Docker project",
-    "example.com --standalone",
+    "external/example.com",
 )
 @example(
     "Import an operator-issued certificate",
@@ -111,13 +111,6 @@ def add_certificate(
         typer.Option(
             "--test-ca",
             help="Rehearse against Let's Encrypt staging. Nothing is kept: no certificate, no nginx change.",
-        ),
-    ] = False,
-    standalone: Annotated[
-        bool,
-        typer.Option(
-            "--standalone",
-            help="For an external Docker project on the fm-frontend-network network.",
         ),
     ] = False,
     dev: Annotated[
@@ -177,7 +170,7 @@ def add_certificate(
     """
     Issue or import an SSL certificate for a domain and point nginx at it
 
-    Bench mode takes a bench name and one of its configured domains (add new ones with fmx domain add BENCH DOMAIN). Naming just the bench offers its domains to pick from, but only with an interactive terminal attached; a script or a --json run must name BENCH/DOMAIN, or BENCH/all for every domain the bench serves. --standalone issues for an external Docker project instead.
+    Bench mode takes a bench name and one of its configured domains (add new ones with fmx domain add BENCH DOMAIN). Naming just the bench offers its domains to pick from, but only with an interactive terminal attached; a script or a --json run must name BENCH/DOMAIN, or BENCH/all for every domain the bench serves. 'external/DOMAIN' issues for an external Docker project instead.
 
     --dev also installs fmx's dev CA into the host's trust stores, which needs sudo; that step can fail without failing the command, since the certificate is already issued by the time it runs, and fmx ssl ca install redoes just the trust-store step on its own.
     """
@@ -186,10 +179,9 @@ def add_certificate(
         get_output_handler(ctx).set_json_results()
         _apply_fields(fields)
 
-    # An external domain has no bench, so only the global [ssl.dns_providers] labels can
-    # authenticate it; the resolve preflight below checks exactly that scope.
+    is_external, _ = split_ssl_address(address)
 
-    if custom and standalone and ca:
+    if custom and is_external and ca:
         output = get_output_handler(ctx)
         output.display_error(
             "--ca is bench mode only: fmx does not manage an external project's containers, so it "
@@ -197,7 +189,7 @@ def add_certificate(
         )
         raise typer.Exit(2)
 
-    if dev and standalone and test_ca:
+    if dev and is_external and test_ca:
         output = get_output_handler(ctx)
         output.display_error("--test-ca is not applicable to --dev (there is no staging CA for fmx's local CA)")
         raise typer.Exit(2)
@@ -212,9 +204,9 @@ def add_certificate(
         output.display_error("--dns-provider is not applicable to dev certificates")
         raise typer.Exit(2)
 
-    # Both steer a DNS pre-check. Standalone's Let's Encrypt path always has one; a bench run
-    # only has one when --cname names a delegation to verify. Dev and custom have no challenge,
-    # so there is no check to steer either way.
+    # Both steer a DNS pre-check. An external domain's Let's Encrypt path always has one; a bench
+    # run only has one when --cname names a delegation to verify. Dev and custom have no
+    # challenge, so there is no check to steer either way.
     if (dev or custom) and (skip_dns_check or wait_for_dns):
         output = get_output_handler(ctx)
         flag = "--skip-dns-check" if skip_dns_check else "--wait-for-dns"
@@ -222,19 +214,19 @@ def add_certificate(
         output.display_error(f"{flag} is not applicable to {which}: there is no ACME challenge, so no DNS pre-check")
         raise typer.Exit(2)
 
-    if skip_dns_check and not standalone and not cname:
+    if skip_dns_check and not is_external and not cname:
         output = get_output_handler(ctx)
         output.display_error(
-            "--skip-dns-check needs --standalone or --cname; a bench certificate without a delegation "
-            "has no DNS pre-check, so there is nothing to skip"
+            "--skip-dns-check needs an external/DOMAIN address or --cname; a bench certificate "
+            "without a delegation has no DNS pre-check, so there is nothing to skip"
         )
         raise typer.Exit(2)
 
-    if wait_for_dns and not standalone and not cname:
+    if wait_for_dns and not is_external and not cname:
         output = get_output_handler(ctx)
         output.display_error(
-            "--wait-for-dns needs --standalone or --cname; a bench certificate without a delegation "
-            "has no DNS propagation to wait on"
+            "--wait-for-dns needs an external/DOMAIN address or --cname; a bench certificate "
+            "without a delegation has no DNS propagation to wait on"
         )
         raise typer.Exit(2)
 
@@ -288,8 +280,8 @@ def add_certificate(
     # before the arity check told an operator to "use --challenge dns01" when they had not named a
     # bench yet, which is unactionable advice about the wrong problem.
 
-    # The address's second segment, put there by `bench_domain_callback`. In standalone mode there
-    # is no bench, so the external domain arrives as the whole (unslashed) argument instead.
+    # The address's second segment, put there by `bench_domain_callback`. Under `external/DOMAIN`
+    # there is no bench, so this is the external domain fmx adds a certificate for.
     domain = ctx.obj.get("domain") if ctx.obj else None
 
     if address == RESERVED_BENCH_NAME:
@@ -301,25 +293,17 @@ def add_certificate(
         )
         raise typer.Exit(2)
 
-    if standalone:
-        if domain:
+    if is_external:
+        if not domain:
             output = get_output_handler(ctx)
-            output.display_error(
-                "An external domain belongs to no bench, so --standalone takes a bare domain: "
-                f"use 'fmx ssl add {domain} --standalone'."
-            )
-            raise typer.Exit(2)
-
-        if not address:
-            output = get_output_handler(ctx)
-            output.display_error("Domain is required in standalone mode")
+            output.display_error("A domain is required: use 'external/DOMAIN'")
             output.data_raw(ctx.get_help())
             raise typer.Exit(2)
 
         _refuse_http01_on_a_moved_proxy(ctx, challenge, dev, custom)
         _add_external_certificate(
             ctx,
-            address,
+            domain,
             challenge,
             cname,
             test_ca,
@@ -339,12 +323,12 @@ def add_certificate(
             certificate_type = "dev" if dev else "custom" if custom else "letsencrypt"
             services_manager = ctx.obj["services"]
             row = next(
-                (r for r in _external_certificate_rows(services_manager, output) if r["domain"] == address),
+                (r for r in _external_certificate_rows(services_manager, output) if r["domain"] == domain),
                 None,
             )
             output.print_data(
                 {
-                    "domain": address,
+                    "domain": domain,
                     "certificate_type": certificate_type,
                     "issuer": _issuer(certificate_type, test_ca),
                     "status": row["status"] if row else "not_issued",

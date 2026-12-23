@@ -1,5 +1,3 @@
-from typing import Annotated
-
 import typer
 from typer_examples import example
 
@@ -13,7 +11,7 @@ from frappe_manager.utils.callbacks import (
 
 from .bench_helpers import _bench_certificate_data, _list_bench_certificates
 from .external_helpers import _external_certificate_rows, _list_external_certificates
-from .helpers import get_output_handler
+from .helpers import get_output_handler, split_ssl_address
 
 
 @example(
@@ -27,22 +25,18 @@ from .helpers import get_output_handler
 )
 @example(
     "List the external domains",
-    "--standalone",
+    "external",
 )
 def list_certificates(
     ctx: typer.Context,
     address: BenchOnlyAllArgument = None,
-    standalone: Annotated[
-        bool,
-        typer.Option("--standalone", help="List external (non-bench) domains instead of a bench."),
-    ] = False,
     json_result: JsonResultOption = False,
     fields: JsonFieldsOption = None,
 ):
     """
     List SSL certificates with their expiry and renewal status
 
-    Lists one bench by default, including its domains that have no certificate yet. The bench argument is required: name one, or pass 'all' to list every bench and the external domains together. --standalone lists only the external Docker project domains.
+    Lists one bench by default, including its domains that have no certificate yet. The bench argument is required: name one, or pass 'all' to list every bench and the external domains together. 'external' lists only the external Docker project domains.
 
     A DNS-01 certificate's card carries a "dns provider" fact naming the \\[ssl.dns_providers] credential set it authenticates with, "default" for the unlabelled account, and "(missing)" when the label or the default account is not stored at either scope; every other domain's card omits that fact.
     """
@@ -59,9 +53,11 @@ def list_certificates(
         )
         raise typer.Exit(2)
 
+    is_external, _ = split_ssl_address(address)
+
     if address == RESERVED_BENCH_NAME:
         _list_all_certificates(ctx)
-    elif standalone:
+    elif is_external:
         _list_external_certificates(ctx)
     else:
         address = prompt_for_bench_selection(address)

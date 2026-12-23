@@ -452,7 +452,7 @@ describe M17 "a bench with a dev-CA certificate survives a second migration pass
 case_M17() {
     _mb_allowed || return 0
     # A dev certificate also postdates every release this group migrates FROM: 0.20.0's `ssl
-    # add` offers only real ACME (http01/dns01) or --standalone, nothing that mints one without
+    # add` offers only real ACME (http01/dns01) or an external address, nothing that mints one without
     # a resolvable domain (measured: `--dev` is "No such option" there). No old fixture to
     # restore, same as M16: built fresh, then a second scoped bench-tier pass.
     local sslb ca

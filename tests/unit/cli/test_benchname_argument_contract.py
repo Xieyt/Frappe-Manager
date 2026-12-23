@@ -263,7 +263,7 @@ EXCEPTIONS: dict[str, BenchnameSpec] = {
     # hostname and a bench serves its sites' names AND their aliases, so the population is wider
     # than `BenchSiteArgument`'s. `bench_domain_callback` parses `BENCH/DOMAIN` and hands the
     # domain half on through `ctx.obj["domain"]`. It deliberately does NOT require the bench to
-    # exist: `--standalone` puts an external domain, belonging to no bench, in this position.
+    # exist: the `external` address puts a domain belonging to no bench in this position.
     #
     # They share the callback and the completer and SPLIT on the metavar, because the forms each
     # one will act on differ and a usage line must not advertise a refusal. `add` and `remove`
@@ -272,8 +272,8 @@ EXCEPTIONS: dict[str, BenchnameSpec] = {
     # `renew all` is the reason the form exists. `list` reports per BENCH and rejects a domain.
     **{
         f"fm ssl {sub}": BenchnameSpec(
-            help="Bench, or BENCH/DOMAIN to act on one hostname it serves. 'BENCH/all' means every domain of that bench; a bare domain is for --standalone.",
-            metavar="BENCH(/DOMAIN)",
+            help="Bench, or BENCH/DOMAIN to act on one hostname it serves. 'BENCH/all' means every domain of that bench; 'external/DOMAIN' is for a domain with no bench.",
+            metavar="BENCH(/DOMAIN)|external",
             default=None,
             required=False,
             type_name="str",
@@ -283,8 +283,8 @@ EXCEPTIONS: dict[str, BenchnameSpec] = {
         for sub in ("add", "remove")
     },
     "fm ssl renew": BenchnameSpec(
-        help="Bench, BENCH/DOMAIN for one hostname, 'BENCH/all' for every domain of that bench, or 'all' for every bench. A bare domain is for --standalone.",
-        metavar="BENCH(/DOMAIN)|all",
+        help="Bench, BENCH/DOMAIN for one hostname, 'BENCH/all' for every domain of that bench, 'all' for every bench, or 'external(/DOMAIN)' for an external domain.",
+        metavar="BENCH(/DOMAIN)|all|external",
         default=None,
         required=False,
         type_name="str",
@@ -293,7 +293,7 @@ EXCEPTIONS: dict[str, BenchnameSpec] = {
     ),
     "fm ssl list": BenchnameSpec(
         help="Bench, or 'all' for every bench and the external domains together. Required: there is no default bench to fall back on. Naming a single domain is refused: this reports every certificate the bench holds.",
-        metavar="BENCH|all",
+        metavar="BENCH|all|external",
         default=None,
         required=False,
         type_name="str",

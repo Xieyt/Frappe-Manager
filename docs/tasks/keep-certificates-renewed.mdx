@@ -67,7 +67,7 @@ Re-adding the same domain with `fmx domain add` puts that certificate straight b
 | Cron ran but nothing renewed | `fmx` does not resolve in the cron environment | Run `fmx ssl schedule status`: it reports `command missing` when the recorded binary has moved. `fmx ssl schedule enable` rewrites the entry with the current path |
 | A renewal fails where issuance worked | acme.sh's own bookkeeping may be out of step | Inspect it directly: `fmx ssl acme-sh --info -d example.com` |
 | Cloudflare credentials were rotated | The renewal still used the old token | Re-save with `fmx ssl dns-config cloudflare --api-token NEW_TOKEN`, then `fmx ssl renew mybench --force` |
-| `fmx ssl list --standalone` shows `no_vhost` | The domain's nginx vhost went missing (container recreated, or the file was edited or deleted by hand) | `fmx ssl renew --standalone DOMAIN` restores it automatically before renewing; `fmx ssl renew --standalone all` does the same for every missing one in one pass |
+| `fmx ssl list external` shows `no_vhost` | The domain's nginx vhost went missing (container recreated, or the file was edited or deleted by hand) | `fmx ssl renew external/DOMAIN` restores it automatically before renewing; `fmx ssl renew external` does the same for every missing one in one pass |
 | `NET::ERR_CERT_DATE_INVALID` in the browser | Expired, because nothing renewed it | `fmx ssl renew mybench`, then `fmx ssl schedule enable` so it cannot happen again |
 
 `fmx ssl acme-sh` is an escape hatch straight into the bundled acme.sh, for inspection and recovery: fmx does not see what you change through it, and a bare `--renew ... --force` run there desyncs fmx's own bookkeeping. See [`fmx ssl acme-sh`](/lookup/commands/ssl#fmx-ssl-acme-sh).

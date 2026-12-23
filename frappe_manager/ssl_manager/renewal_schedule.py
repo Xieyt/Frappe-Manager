@@ -140,7 +140,7 @@ def log_path() -> Path:
 
 
 def build_command(binary: str, *, standalone: bool) -> str:
-    args = "ssl renew all --standalone" if standalone else "ssl renew all"
+    args = "ssl renew external" if standalone else "ssl renew all"
     return f"{binary} {args} >> {log_path()} 2>&1"
 
 

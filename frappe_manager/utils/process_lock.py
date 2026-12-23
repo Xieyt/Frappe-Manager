@@ -297,7 +297,7 @@ def bench_lock(param: str = "benchname", shared: bool = False, operation: str | 
     ``shared=True``. The grip is released when the command returns, raises, or dies.
 
     Not for a command whose bench only exists after its OWN body resolves it (`ssl
-    add`/`remove`: the same argument is an external domain under `--standalone`, so the
+    add`/`remove`: the same argument is an external domain under the `external` address, so the
     decorator would lock a "bench" that is really a domain) -- use :func:`bench_lock_scope`
     there instead, once the body knows which mode it is in.
     """
@@ -331,8 +331,8 @@ def bench_lock_scope(
     """The `@bench_lock` decorator's grip, taken inline instead of at the call boundary.
 
     For a command that only learns its bench name partway through its own body (`ssl
-    add`/`remove`: `address` is a bench under bench mode but an external domain under
-    `--standalone`, so the decorator cannot tell which lock -- or whether any lock at all --
+    add`/`remove`: `address` is a bench under bench mode but an external domain under the
+    `external` address, so the decorator cannot tell which lock -- or whether any lock at all --
     is correct before the body has sorted that out itself). ``bench_name`` falsy means nothing
     resolved (a refused address); there is nothing to lock.
     """

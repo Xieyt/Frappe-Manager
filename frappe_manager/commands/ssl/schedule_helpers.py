@@ -8,13 +8,44 @@ import typer
 
 from frappe_manager.output_manager import blocks
 from frappe_manager.ssl_manager import renewal_schedule as schedule
-from frappe_manager.utils.callbacks import resolve_bench_targets
+from frappe_manager.utils.callbacks import RESERVED_EXTERNAL_NAME, resolve_bench_targets
 
 from .bench_helpers import _bench_certificate_data
 from .external_helpers import _external_certificate_rows
 from .helpers import get_output_handler
 
 PANEL_SAFETY = "Safety"
+
+
+def schedule_scope_callback(ctx: typer.Context, value: str | None) -> str | None:
+    """The optional `(external)` scope on `fmx ssl schedule enable/disable/status`.
+
+    Not a bench address: these commands schedule or report on crontab entries, not a bench's own
+    certificates, so the only choice is which entry -- both (the default) or just the external
+    one. Named `scope`, not `address`, so it is never mistaken for the `ssl add/remove/list/renew`
+    address grammar.
+    """
+    if not value:
+        return None
+    if value != RESERVED_EXTERNAL_NAME:
+        output = get_output_handler(ctx)
+        output.display_error(f"'{value}' is not accepted here: only 'external' or no scope is")
+        raise typer.Exit(2)
+    return value
+
+
+def external_entry(start_hour: int, minute: int) -> tuple[str, tuple[int, ...], int, str]:
+    """The one crontab entry `schedule enable external` writes: the standalone marker, written
+    unconditionally because the operator asked for it by name, unlike `wanted_entries`'s bench
+    run which only adds it when the host actually has external certificates."""
+    binary = schedule.fmx_binary()
+    hours = schedule.hours_for(start_hour)
+    return (schedule.STANDALONE_MARKER, hours, minute, schedule.build_command(binary, standalone=True))
+
+
+def marker_for(scope: str | None) -> str:
+    """Which marker an existing entry (for minute continuity) is read from."""
+    return schedule.STANDALONE_MARKER if scope == RESERVED_EXTERNAL_NAME else schedule.BENCH_MARKER
 
 
 def renewable_rows(ctx: typer.Context) -> tuple[list[dict], list[dict]]:

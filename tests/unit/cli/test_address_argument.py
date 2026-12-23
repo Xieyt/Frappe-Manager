@@ -493,11 +493,11 @@ ADDRESS_GRAMMAR = [
     # an app (the reason it used to) lives on `fm apps add`.
     (["update"], "[BENCH(/SITE)]"),
     # bench, or one hostname it serves
-    (["ssl", "add"], "[BENCH(/DOMAIN)]"),
-    (["ssl", "remove"], "[BENCH(/DOMAIN)]"),
+    (["ssl", "add"], "[BENCH(/DOMAIN)|external]"),
+    (["ssl", "remove"], "[BENCH(/DOMAIN)|external]"),
     # the two that also take a bare `all`, and differ from each other
-    (["ssl", "renew"], "[BENCH(/DOMAIN)|all]"),
-    (["ssl", "list"], "[BENCH|all]"),
+    (["ssl", "renew"], "[BENCH(/DOMAIN)|all|external]"),
+    (["ssl", "list"], "[BENCH|all|external]"),
 ]
 
 

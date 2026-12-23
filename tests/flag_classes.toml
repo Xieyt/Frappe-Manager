@@ -338,7 +338,6 @@
 "--json" = { class = "unit", owner = "missing" }
 "--key" = { class = "both", test = "tests/unit/commands/test_ssl_add_custom_guards.py", case = "scripts/e2e/matrix/cases/g_ssl.sh:G3" }
 "--skip-dns-check" = { class = "both", test = "tests/unit/commands/test_ssl_add_dns_check_flags.py", case = "scripts/e2e/matrix/cases/g_ssl.sh:G7 (standalone and bench-without-cname halves; the bench delegation pre-check itself is unit-tested and proven live on a real zone)" }
-"--standalone" = { class = "both", test = "tests/unit/commands/test_ssl_all_selector_contract.py", case = "scripts/e2e/matrix/cases/g_ssl.sh:G4" }
 "--test-ca" = { class = "both", test = "tests/unit/commands/test_ssl_all_selector_contract.py", case = "scripts/e2e/matrix/cases/g_ssl.sh:G5" }
 "--wait-for-dns" = { class = "both", test = "tests/unit/commands/test_ssl_add_dns_check_flags.py", case = "scripts/e2e/matrix/cases/g_ssl.sh:G7 (standalone and bench-without-cname halves)" }
 "--yes" = { class = "unit", owner = "missing" }
@@ -365,10 +364,8 @@
 ["ssl list"]
 "--fields" = { class = "unit", owner = "missing" }
 "--json" = { class = "unit", test = "tests/unit/cli/test_status_json_contract.py" }
-"--standalone" = { class = "unit", test = "tests/unit/commands/test_ssl_all_selector_contract.py" }
 
 ["ssl remove"]
-"--standalone" = { class = "unit", test = "tests/unit/commands/test_ssl_all_selector_contract.py" }
 "--yes" = { class = "both", test = "tests/unit/commands/test_ssl_add_custom_guards.py", case = "scripts/e2e/matrix/cases/g_ssl.sh:G10" }
 
 ["ssl schedule status"]
@@ -387,7 +384,6 @@
 "--fields" = { class = "unit", owner = "missing" }
 "--force" = { class = "e2e", case = "scripts/e2e/matrix/cases/g_ssl.sh:G8" }
 "--json" = { class = "unit", owner = "missing" }
-"--standalone" = { class = "unit", test = "tests/unit/commands/test_ssl_all_selector_contract.py" }
 "--test-ca" = { class = "unit", test = "tests/unit/commands/test_ssl_external_helpers_contract.py, tests/unit/commands/test_ssl_bench_helpers_contract.py" }
 
 ["stop"]

@@ -9,9 +9,9 @@ add/remove` (bench mode) all hold the bench's exclusive lock for their whole run
   for the first time -- they reported neither before this.
 
 `ssl add`/`remove` resolve their bench from the `BENCH/DOMAIN` address inside their own body
-(`--standalone` gives the same argument an external domain instead), so they take the grip with
-`bench_lock_scope` rather than the `@bench_lock` decorator the others use; the refusal reads the
-same either way.
+(the `external` address gives the same argument an external domain instead), so they take the
+grip with `bench_lock_scope` rather than the `@bench_lock` decorator the others use; the refusal
+reads the same either way.
 """
 
 from unittest.mock import MagicMock, patch

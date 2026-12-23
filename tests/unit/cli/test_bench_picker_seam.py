@@ -8,8 +8,8 @@ their menu:
 - `_resolve_bench` backs a parameter callback. There is nothing else the command can mean, so no
   terminal raises `NonInteractiveError` naming the argument to pass instead.
 - `prompt_for_bench_selection` backs an `ssl` command body. That argument may still be an external
-  domain under `--standalone`, so the bench cannot be demanded in the callback and no terminal is
-  "no answer": the body reports the address form itself.
+  domain under the `external` address, so the bench cannot be demanded in the callback and no
+  terminal is "no answer": the body reports the address form itself.
 
 Swapping those two is invisible to every other test in the suite, and would turn a script's clear
 refusal into a stack trace or a stack trace into silence. That is what this file pins.
@@ -69,7 +69,7 @@ def test_a_parameter_callback_refuses_by_name_when_it_cannot_ask(no_terminal):
 
 
 def test_an_ssl_command_body_gets_no_answer_rather_than_an_exception(no_terminal):
-    """`--standalone` means the same argument can be an external domain, so the body decides."""
+    """The `external` address means the same argument can be an external domain, so the body decides."""
     assert prompt_for_bench_selection(None) is None
     assert no_terminal.called
 

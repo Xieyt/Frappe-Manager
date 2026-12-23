@@ -9,7 +9,7 @@ from frappe_manager.utils.process_lock import bench_lock_scope
 
 from .bench_helpers import _prompt_for_domain, _remove_bench_certificate, _resolve_certificates_to_remove
 from .external_helpers import _remove_external_certificate
-from .helpers import get_output_handler
+from .helpers import get_output_handler, split_ssl_address
 
 
 @example(
@@ -28,7 +28,7 @@ from .helpers import get_output_handler
 )
 @example(
     "Delete an external domain's certificate",
-    "example.com --standalone",
+    "external/example.com",
 )
 def remove_certificate(
     ctx: typer.Context,
@@ -37,15 +37,11 @@ def remove_certificate(
         bool,
         typer.Option("--yes", "-y", help="Delete without asking for confirmation."),
     ] = False,
-    standalone: Annotated[
-        bool,
-        typer.Option("--standalone", help="Target an external (non-bench) domain."),
-    ] = False,
 ):
     """
     Delete an SSL certificate and go back to serving the domain over plain HTTP
 
-    Naming just the bench offers the domains it serves to pick from. Asks for confirmation unless you pass --yes. --standalone deletes an external Docker project's certificate and nginx config instead of a bench's.
+    Naming just the bench offers the domains it serves to pick from. Asks for confirmation unless you pass --yes. 'external/DOMAIN' deletes an external Docker project's certificate and nginx config instead of a bench's.
     """
 
     # The address's second segment, put there by `bench_domain_callback`.
@@ -60,22 +56,16 @@ def remove_certificate(
         )
         raise typer.Exit(2)
 
-    if standalone:
-        if domain:
-            output = get_output_handler(ctx)
-            output.display_error(
-                "An external domain belongs to no bench, so --standalone takes a bare domain: "
-                f"use 'fmx ssl remove {domain} --standalone'."
-            )
-            raise typer.Exit(2)
+    is_external, _ = split_ssl_address(address)
 
-        if not address:
+    if is_external:
+        if not domain:
             output = get_output_handler(ctx)
-            output.display_error("Domain is required in standalone mode")
+            output.display_error("A domain is required: use 'external/DOMAIN'")
             output.data_raw(ctx.get_help())
             raise typer.Exit(2)
 
-        _remove_external_certificate(ctx, address, yes)
+        _remove_external_certificate(ctx, domain, yes)
         return
 
     address = prompt_for_bench_selection(address)

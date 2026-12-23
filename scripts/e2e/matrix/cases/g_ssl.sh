@@ -169,14 +169,14 @@ case_G3() {
     rm -rf "$tmp"
 }
 
-describe G4 "ssl add --standalone writes a server block whose ACME challenge path actually answers, for a domain fronting no container"
+describe G4 "ssl add external/DOMAIN writes a server block whose ACME challenge path actually answers, for a domain fronting no container"
 case_G4() {
     local domain="e2eg4.invalid"
     local out_file confpath
     out_file="$(mktemp)"
     confpath="$G_CONFD_DIR/zz-fm-standalone-${domain}.conf"
 
-    "$FM_BIN" --non-interactive ssl add "$domain" --standalone --skip-dns-check >"$out_file" 2>&1 &
+    "$FM_BIN" --non-interactive ssl add "external/$domain" --skip-dns-check >"$out_file" 2>&1 &
     local pid=$!
 
     # The http config + proxy reload (local, no network) happen before acme.sh is ever invoked,
@@ -201,7 +201,7 @@ case_G4() {
     rm -f "$out_file"
 
     # The add was interrupted before it could fail and clean up after itself (no real DNS to
-    # validate against); this is exactly the orphan 'ssl remove --standalone' is built to find.
+    # validate against); this is exactly the orphan 'ssl remove external/DOMAIN' is built to find.
     # But if the add's own cleanup already won that race, the conf is gone before we get here,
     # and `ssl remove` finding nothing would prove nothing about its orphan-finding path.
     if [[ ! -e "$confpath" ]]; then
@@ -209,7 +209,7 @@ case_G4() {
         return 1
     fi
 
-    "$FM_BIN" --non-interactive ssl remove "$domain" --standalone --yes >/dev/null 2>&1
+    "$FM_BIN" --non-interactive ssl remove "external/$domain" --yes >/dev/null 2>&1
     expect_absent "$confpath"
 }
 
@@ -334,7 +334,7 @@ case_G7() {
     local domain="e2eg7.invalid" confpath out rc
     confpath="$G_CONFD_DIR/zz-fm-standalone-${domain}.conf"
 
-    fmx_t 20 ssl add "$domain" --standalone --challenge dns01 --cname "delegate.${domain}"
+    fmx_t 20 ssl add "external/$domain" --challenge dns01 --cname "delegate.${domain}"
     expect_rc 1 "cname DNS check against a made-up delegation, no --skip-dns-check"
     expect_out "DNS validation failed"
     expect_absent "$confpath"
@@ -345,9 +345,9 @@ case_G7() {
     # check would ALSO show no "DNS validation failed", passing vacuously -- a POSITIVE marker
     # reached only past the (skipped) DNS-check branch is required before the negative
     # assertion below means anything.
-    out="$(timeout 90 "$FM_BIN" --non-interactive ssl add "$domain" --standalone --challenge dns01 --cname "delegate.${domain}" --skip-dns-check 2>&1)"
+    out="$(timeout 90 "$FM_BIN" --non-interactive ssl add "external/$domain" --challenge dns01 --cname "delegate.${domain}" --skip-dns-check 2>&1)"
     rc=$?
-    "$FM_BIN" --non-interactive ssl remove "$domain" --standalone --yes >/dev/null 2>&1 || true
+    "$FM_BIN" --non-interactive ssl remove "external/$domain" --yes >/dev/null 2>&1 || true
 
     if [[ "$out" == *"Setting up nginx configuration for $domain"* ]]; then
         [[ "$out" != *"DNS validation failed"* ]] || fail "--skip-dns-check did not skip the DNS check"
@@ -413,8 +413,8 @@ case_G9() {
         # acme.sh installs itself the first time ANY Let's Encrypt-backed certificate is
         # attempted, before any domain validation -- a bogus standalone target triggers that
         # without needing a real DNS name.
-        timeout 60 "$FM_BIN" --non-interactive ssl add e2eg9-trigger.invalid --standalone --skip-dns-check >/dev/null 2>&1 || true
-        "$FM_BIN" --non-interactive ssl remove e2eg9-trigger.invalid --standalone --yes >/dev/null 2>&1 || true
+        timeout 60 "$FM_BIN" --non-interactive ssl add external/e2eg9-trigger.invalid --skip-dns-check >/dev/null 2>&1 || true
+        "$FM_BIN" --non-interactive ssl remove external/e2eg9-trigger.invalid --yes >/dev/null 2>&1 || true
     fi
 
     if [[ ! -x "$acmesh_bin" ]]; then
@@ -472,16 +472,16 @@ case_G11() {
     local registry="$G_SERVICES_DIR/external_domains.toml"
 
     # --- dev: issued by fmx's own CA, served over https by the shared proxy, re-issuable ---
-    fmx_t 60 ssl add "$domain" --standalone --dev
-    expect_rc 0 "ssl add --standalone --dev"
+    fmx_t 60 ssl add "external/$domain" --dev
+    expect_rc 0 "ssl add external/DOMAIN --dev"
     expect_file "$G_SSL_DIR/dev/$domain/fullchain.pem"
     expect_file "$conf"
     grep -q 'ssl_type = "dev"' "$registry" || fail "registry does not record ssl_type dev"
     # No ACME challenge, so no challenge_type key -- absent, not null or faked.
     grep -A5 "e2eg11" "$registry" | grep -q "challenge_type" && fail "dev entry records a challenge_type it does not have"
 
-    fmx ssl list --standalone --json
-    expect_rc 0 "ssl list --standalone"
+    fmx ssl list external --json
+    expect_rc 0 "ssl list external"
     local row
     row="$(json_get 'result' <<<"$FM_STDOUT" | python3 -c "import json,sys; rows=json.load(sys.stdin); print(json.dumps(next(r for r in rows if r['domain']=='$domain')))")"
     [[ "$(json_get 'certificate_type' <<<"$row")" == "dev" ]] || fail "list types the dev standalone cert as $(json_get 'certificate_type' <<<"$row")"
@@ -491,10 +491,10 @@ case_G11() {
     expect_file "$ca"
     _https_probe "$domain" "503" "(standalone placeholder: no backend yet)" --cacert "$ca"
 
-    fmx_t 60 ssl renew "$domain" --standalone --force
+    fmx_t 60 ssl renew "external/$domain" --force
     expect_rc 0 "dev standalone renew --force re-issues"
 
-    fmx ssl remove "$domain" --standalone --yes
+    fmx ssl remove "external/$domain" --yes
     expect_rc 0 "dev standalone remove"
     expect_absent "$G_SSL_DIR/dev/$domain"
     expect_absent "$conf"
@@ -507,33 +507,33 @@ case_G11() {
         -subj "/CN=$domain" -addext "subjectAltName=DNS:$domain" >/dev/null 2>&1
 
     # --ca stays bench-only: fmx has no containers of the external project to trust it into.
-    fmx ssl add "$domain" --standalone --custom --cert "$tmp/a.crt" --key "$tmp/a.key" --ca "$tmp/a.crt"
-    expect_rc 2 "--ca with --standalone refuses"
+    fmx ssl add "external/$domain" --custom --cert "$tmp/a.crt" --key "$tmp/a.key" --ca "$tmp/a.crt"
+    expect_rc 2 "--ca with an external address refuses"
     expect_out "--ca is bench mode only"
 
-    fmx_t 60 ssl add "$domain" --standalone --custom --cert "$tmp/a.crt" --key "$tmp/a.key"
-    expect_rc 0 "ssl add --standalone --custom"
+    fmx_t 60 ssl add "external/$domain" --custom --cert "$tmp/a.crt" --key "$tmp/a.key"
+    expect_rc 0 "ssl add external/DOMAIN --custom"
     expect_file "$G_SSL_DIR/custom/$domain/fullchain.pem"
     grep -q 'ssl_type = "custom"' "$registry" || fail "registry does not record ssl_type custom"
     _https_probe "$domain" "503" "(custom standalone placeholder)" --cacert "$tmp/a.crt"
 
-    fmx ssl list --standalone --json
+    fmx ssl list external --json
     row="$(json_get 'result' <<<"$FM_STDOUT" | python3 -c "import json,sys; rows=json.load(sys.stdin); print(json.dumps(next(r for r in rows if r['domain']=='$domain')))")"
     [[ "$(json_get 'certificate_type' <<<"$row")" == "custom" ]] || fail "list types the custom standalone cert as $(json_get 'certificate_type' <<<"$row")"
 
     # fm holds no bytes to renew an import from: advice plus exit 0, so a scheduled
-    # `renew all --standalone` never counts a healthy imported domain as failed.
-    fmx ssl renew "$domain" --standalone --force
+    # `renew external` never counts a healthy imported domain as failed.
+    fmx ssl renew "external/$domain" --force
     expect_rc 0 "custom standalone renew is advice, not failure"
     expect_out "--custom"
 
-    fmx ssl remove "$domain" --standalone --yes
+    fmx ssl remove "external/$domain" --yes
     expect_rc 0 "custom standalone remove"
     expect_absent "$G_SSL_DIR/custom/$domain"
     rm -rf "$tmp"
 
     # --- dns-provider: a label no scope configures refuses up front, naming what exists ---
-    fmx ssl add "$domain" --standalone --challenge dns01 --dns-provider e2eg11-nosuch --skip-dns-check
+    fmx ssl add "external/$domain" --challenge dns01 --dns-provider e2eg11-nosuch --skip-dns-check
     expect_rc 2 "unknown --dns-provider label refuses before any nginx work"
     expect_out "not configured"
     expect_absent "$conf"

@@ -60,15 +60,15 @@ class TestCustomMutualExclusivity:
         assert _errors(output) == ["--custom cannot be used with --dev"]
         issue.assert_not_called()
 
-    def test_custom_with_standalone_and_ca_is_refused(self, add):
-        """Standalone custom imports are supported; --ca is the one piece that stays bench-only,
+    def test_custom_with_external_and_ca_is_refused(self, add):
+        """External custom imports are supported; --ca is the one piece that stays bench-only,
         because fmx has no containers of the external project to install the trust into."""
         output, issue = add
         with (
             patch(f"{ADD_MODULE}._add_external_certificate") as external,
             pytest.raises(typer.Exit) as exc,
         ):
-            add_certificate(_ctx(), address=DOMAIN, custom=True, standalone=True, ca=MagicMock())
+            add_certificate(_ctx(), address="external", custom=True, ca=MagicMock())
 
         assert exc.value.exit_code == 2
         assert _errors(output) == [
@@ -240,17 +240,18 @@ class TestCustomHappyPath:
         assert _errors(output) == []
 
 
-def _standalone_ctx():
-    """Standalone calls carry the whole domain as the address; ctx.obj['domain'] stays unset."""
+def _external_ctx(domain=DOMAIN):
+    """`external/DOMAIN` carries the domain on `ctx.obj['domain']`, same as a bench's BENCH/DOMAIN."""
     ctx = MagicMock(name="ctx")
-    ctx.obj = {"services": MagicMock(name="services_manager"), "domain": None}
+    ctx.obj = {"services": MagicMock(name="services_manager"), "domain": domain}
     ctx.get_parameter_source.return_value = ParameterSource.DEFAULT
     return ctx
 
 
-class TestStandaloneParity:
-    """Standalone mode accepts every issuer a bench does: --custom, --dev and --dns-provider all
-    dispatch to the external path instead of being refused (operator decision, 8 December 2026)."""
+class TestExternalParity:
+    """The external namespace accepts every issuer a bench does: --custom, --dev and
+    --dns-provider all dispatch to the external path instead of being refused (operator decision,
+    8 December 2026)."""
 
     @pytest.fixture
     def external(self):
@@ -260,15 +261,15 @@ class TestStandaloneParity:
         ):
             yield external
 
-    def test_standalone_custom_dispatches_with_the_source_files(self, add, external, tmp_path):
+    def test_external_custom_dispatches_with_the_source_files(self, add, external, tmp_path):
         output, issue = add
         cert = tmp_path / "a.crt"
         key = tmp_path / "a.key"
         cert.touch()
         key.touch()
-        ctx = _standalone_ctx()
+        ctx = _external_ctx()
 
-        add_certificate(ctx, address=DOMAIN, standalone=True, custom=True, cert=cert, key=key)
+        add_certificate(ctx, address="external", custom=True, cert=cert, key=key)
 
         assert _errors(output) == []
         issue.assert_not_called()
@@ -277,22 +278,21 @@ class TestStandaloneParity:
         assert kwargs["cert_path"] == cert
         assert kwargs["key_path"] == key
 
-    def test_standalone_dev_dispatches(self, add, external):
+    def test_external_dev_dispatches(self, add, external):
         output, issue = add
 
-        add_certificate(_standalone_ctx(), address=DOMAIN, standalone=True, dev=True)
+        add_certificate(_external_ctx(), address="external", dev=True)
 
         assert _errors(output) == []
         issue.assert_not_called()
         assert external.call_args.kwargs["dev"] is True
 
-    def test_standalone_dns_provider_dispatches(self, add, external):
+    def test_external_dns_provider_dispatches(self, add, external):
         output, issue = add
 
         add_certificate(
-            _standalone_ctx(),
-            address=DOMAIN,
-            standalone=True,
+            _external_ctx(),
+            address="external",
             challenge=LETSENCRYPT_PREFERRED_CHALLENGE.dns01,
             dns_provider="acct-b",
         )
@@ -300,10 +300,10 @@ class TestStandaloneParity:
         assert _errors(output) == []
         assert external.call_args.kwargs["dns_provider"] == "acct-b"
 
-    def test_standalone_dev_with_test_ca_is_refused(self, add, external):
+    def test_external_dev_with_test_ca_is_refused(self, add, external):
         output, issue = add
         with pytest.raises(typer.Exit) as exc:
-            add_certificate(_standalone_ctx(), address=DOMAIN, standalone=True, dev=True, test_ca=True)
+            add_certificate(_external_ctx(), address="external", dev=True, test_ca=True)
 
         assert exc.value.exit_code == 2
         assert _errors(output) == [
@@ -317,7 +317,7 @@ class TestStandaloneParity:
         """--skip-dns-check/--wait-for-dns steer an ACME DNS pre-check; dev and custom have none."""
         output, issue = add
         with pytest.raises(typer.Exit) as exc:
-            add_certificate(_standalone_ctx(), address=DOMAIN, standalone=True, **{mode: True, flag: True})
+            add_certificate(_external_ctx(), address="external", **{mode: True, flag: True})
 
         assert exc.value.exit_code == 2
         assert len(_errors(output)) == 1
@@ -327,7 +327,7 @@ class TestStandaloneParity:
     def test_dev_with_cname_is_refused(self, add, external):
         output, issue = add
         with pytest.raises(typer.Exit):
-            add_certificate(_standalone_ctx(), address=DOMAIN, standalone=True, dev=True, cname="d.example.net")
+            add_certificate(_external_ctx(), address="external", dev=True, cname="d.example.net")
 
         assert _errors(output) == ["--cname is not applicable to dev certificates"]
         external.assert_not_called()
@@ -335,7 +335,7 @@ class TestStandaloneParity:
     def test_dev_with_dns_provider_is_refused(self, add, external):
         output, issue = add
         with pytest.raises(typer.Exit):
-            add_certificate(_standalone_ctx(), address=DOMAIN, standalone=True, dev=True, dns_provider="acct-b")
+            add_certificate(_external_ctx(), address="external", dev=True, dns_provider="acct-b")
 
         assert _errors(output) == ["--dns-provider is not applicable to dev certificates"]
         external.assert_not_called()

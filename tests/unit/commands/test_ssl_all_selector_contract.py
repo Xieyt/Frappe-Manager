@@ -146,7 +146,7 @@ def listing():
         harness.external_rows.return_value = []
         harness.bench_data = stack.enter_context(patch(f"{LIST_MODULE}._bench_certificate_data"))
         harness.bench_data.side_effect = lambda ctx, name: []
-        # --standalone (not `all`) still renders the full card view for the external domains.
+        # 'external' (not `all`) still renders the full card view for the external domains.
         harness.external = stack.enter_context(patch(f"{LIST_MODULE}._list_external_certificates"))
         harness.bench_listing = stack.enter_context(patch(f"{LIST_MODULE}._list_bench_certificates"))
         yield harness
@@ -154,7 +154,7 @@ def listing():
 
 def test_list_all_covers_the_external_domains_and_then_every_bench(listing):
     """INVERTED from `all=True` to the address: the selector sits where a bench name goes."""
-    list_certificates(listing.ctx, address="all", standalone=False)
+    list_certificates(listing.ctx, address="all")
 
     listing.external_rows.assert_called_once()
     assert [c.args[1] for c in listing.bench_data.call_args_list] == BENCHES
@@ -167,7 +167,7 @@ def test_list_all_reports_external_domains_before_any_bench(listing):
     manager.attach_mock(listing.external_rows, "external_rows")
     manager.attach_mock(listing.bench_data, "bench_data")
 
-    list_certificates(listing.ctx, address="all", standalone=False)
+    list_certificates(listing.ctx, address="all")
 
     call_names = [c[0] for c in manager.mock_calls]
     assert call_names.index("external_rows") < call_names.index("bench_data")
@@ -184,7 +184,7 @@ def test_list_all_prints_one_plain_line_per_domain(listing):
         {"domain": name, "status": "issued", "days_until_expiry": 5, "renewal": "due"}
     ]
 
-    list_certificates(listing.ctx, address="all", standalone=False)
+    list_certificates(listing.ctx, address="all")
 
     raw = listing.raw()
     assert any("ext.example.com" in line for line in raw)
@@ -196,7 +196,7 @@ def test_list_all_walks_the_same_registry_as_every_other_all(listing):
     """One registry for every `all`, the one the picker and shell completion offer, so what the
     shell suggests is what the address acts on. `list` used to walk its own compose-file backed
     registry instead, which disagreed with renew's on a half-created bench."""
-    list_certificates(listing.ctx, address="all", standalone=False)
+    list_certificates(listing.ctx, address="all")
 
     listing.bench_names.assert_called_once_with()
 
@@ -204,25 +204,25 @@ def test_list_all_walks_the_same_registry_as_every_other_all(listing):
 def test_list_all_with_no_benches_still_lists_the_external_domains(listing):
     listing.bench_names.return_value = []
 
-    list_certificates(listing.ctx, address="all", standalone=False)
+    list_certificates(listing.ctx, address="all")
 
     listing.external_rows.assert_called_once()
     assert "No benches found" in listing.printed()
 
 
-def test_list_standalone_lists_the_external_domains_and_nothing_else(listing):
-    """The other half of the split `all` makes visible: --standalone is a namespace, not a
+def test_list_external_lists_the_external_domains_and_nothing_else(listing):
+    """The other half of the split `all` makes visible: `external` is a namespace, not a
     selector, so it must not pick up the benches `all` covers."""
-    list_certificates(listing.ctx, address=None, standalone=True)
+    list_certificates(listing.ctx, address="external")
 
     listing.external.assert_called_once()
     listing.bench_listing.assert_not_called()
     listing.bench_names.assert_not_called()
 
 
-def test_list_all_wins_over_standalone(listing):
+def test_list_all_wins_over_external(listing):
     """`all` is the wider of the two, and it already includes the external domains."""
-    list_certificates(listing.ctx, address="all", standalone=True)
+    list_certificates(listing.ctx, address="all")
 
     listing.external_rows.assert_called_once()
     assert [c.args[1] for c in listing.bench_data.call_args_list] == BENCHES
@@ -234,7 +234,7 @@ def test_list_refuses_a_domain_in_the_address(listing):
     listing.address("shop.example.com")
 
     with pytest.raises(typer.Exit) as exc:
-        list_certificates(listing.ctx, address=BENCH, standalone=False)
+        list_certificates(listing.ctx, address=BENCH)
 
     assert exc.value.exit_code == 2
     assert "takes a bench, not a single domain" in listing.errors()
@@ -245,7 +245,7 @@ def test_the_refusal_names_the_address_that_does_work(listing):
     listing.address("shop.example.com")
 
     with pytest.raises(typer.Exit):
-        list_certificates(listing.ctx, address=BENCH, standalone=False)
+        list_certificates(listing.ctx, address=BENCH)
 
     assert f"fmx ssl list {BENCH}" in listing.errors()
 
@@ -256,7 +256,7 @@ def test_list_all_reports_a_failing_bench_and_lists_the_rest(listing):
     listing.bench_data.side_effect = [[], RuntimeError("beta is broken"), []]
 
     with pytest.raises(typer.Exit):
-        list_certificates(listing.ctx, address="all", standalone=False)
+        list_certificates(listing.ctx, address="all")
 
     assert [c.args[1] for c in listing.bench_data.call_args_list] == BENCHES
     assert "beta is broken" in listing.errors()
@@ -269,7 +269,7 @@ def test_a_failing_bench_makes_the_listing_exit_nonzero(listing):
     listing.bench_data.side_effect = [[], RuntimeError("beta is broken"), []]
 
     with pytest.raises(typer.Exit) as excinfo:
-        list_certificates(listing.ctx, address="all", standalone=False)
+        list_certificates(listing.ctx, address="all")
 
     assert excinfo.value.exit_code == 1
 
@@ -280,7 +280,7 @@ def test_the_listing_exit_names_every_bench_it_could_not_read(listing):
     listing.bench_data.side_effect = [RuntimeError("alpha is broken"), [], RuntimeError("gamma is broken")]
 
     with pytest.raises(typer.Exit):
-        list_certificates(listing.ctx, address="all", standalone=False)
+        list_certificates(listing.ctx, address="all")
 
     assert f"Could not list certificates for: {BENCHES[0]}, {BENCHES[2]}" in listing.errors()
 
@@ -288,7 +288,7 @@ def test_the_listing_exit_names_every_bench_it_could_not_read(listing):
 def test_a_listing_where_every_bench_is_readable_exits_zero(listing):
     listing.bench_data.side_effect = [[], [], []]
 
-    assert list_certificates(listing.ctx, address="all", standalone=False) is None
+    assert list_certificates(listing.ctx, address="all") is None
 
 
 def test_survey_line_is_plain_and_never_reads_na():
@@ -331,7 +331,7 @@ def test_list_all_structured_payload_is_one_document_keyed_by_bench_name_beside_
     structured_listing.external_rows.return_value = [{"domain": "ext.example.com"}]
     structured_listing.bench_data.side_effect = lambda ctx, name: [{"domain": name}]
 
-    list_certificates(structured_listing.ctx, address="all", standalone=False)
+    list_certificates(structured_listing.ctx, address="all")
 
     payload = structured_listing.output.print_data.call_args.args[0]
     assert payload == {
@@ -345,7 +345,7 @@ def test_list_all_structured_payload_never_calls_the_human_report_functions(stru
         patch(f"{LIST_MODULE}._list_external_certificates") as external_report,
         patch(f"{LIST_MODULE}._list_bench_certificates") as bench_report,
     ):
-        list_certificates(structured_listing.ctx, address="all", standalone=False)
+        list_certificates(structured_listing.ctx, address="all")
 
     external_report.assert_not_called()
     bench_report.assert_not_called()
@@ -359,7 +359,7 @@ def test_list_all_structured_payload_records_a_failing_bench_by_name_with_empty_
     ]
 
     with pytest.raises(typer.Exit) as exc:
-        list_certificates(structured_listing.ctx, address="all", standalone=False)
+        list_certificates(structured_listing.ctx, address="all")
 
     assert exc.value.exit_code == 1
     payload = structured_listing.output.print_data.call_args.args[0]
@@ -369,7 +369,7 @@ def test_list_all_structured_payload_records_a_failing_bench_by_name_with_empty_
 
 
 def test_list_all_structured_payload_exits_zero_when_every_bench_is_readable(structured_listing):
-    assert list_certificates(structured_listing.ctx, address="all", standalone=False) is None
+    assert list_certificates(structured_listing.ctx, address="all") is None
 
 
 # -------------------------------------------------------------------------------- fm ssl renew all
@@ -391,7 +391,6 @@ def renewing():
 
 
 def _renew_all(harness, **kwargs):
-    kwargs.setdefault("standalone", False)
     kwargs.setdefault("test_ca", False)
     kwargs.setdefault("force", False)
     return renew(harness.ctx, address="all", **kwargs)
@@ -427,7 +426,7 @@ def test_renew_all_carries_test_ca_and_force_to_every_bench(renewing):
 def test_renew_of_one_bench_stays_on_that_bench(renewing):
     """The selector has to select: naming a bench must not expand to the registry now that the
     same positional carries both."""
-    renew(renewing.ctx, address=BENCH, standalone=False, test_ca=False, force=False)
+    renew(renewing.ctx, address=BENCH, test_ca=False, force=False)
 
     assert _renewed(renewing) == [BENCH]
 
@@ -438,7 +437,7 @@ def test_renew_of_one_bench_reports_failure_when_the_link_fails(renewing):
     renewing.benches[BENCH].ssl.renew_all_certificates.return_value = False
 
     with pytest.raises(typer.Exit) as exc:
-        renew(renewing.ctx, address=BENCH, standalone=False, test_ca=False, force=False)
+        renew(renewing.ctx, address=BENCH, test_ca=False, force=False)
 
     assert exc.value.exit_code == 1
 
@@ -452,7 +451,7 @@ def test_renew_of_one_domain_reports_failure_when_the_link_fails(renewing):
     bench.ssl.renew_certificate.return_value = False
 
     with pytest.raises(typer.Exit) as exc:
-        renew(renewing.ctx, address=BENCH, standalone=False, test_ca=False, force=False)
+        renew(renewing.ctx, address=BENCH, test_ca=False, force=False)
 
     assert exc.value.exit_code == 1
     bench.ssl.renew_certificate.assert_called_once_with("shop.example.com", test_ca=False, force=False)
@@ -593,10 +592,10 @@ def test_renew_all_does_not_double_count_a_bench_whose_only_ssl_work_is_an_unfin
     assert summary.count(BENCH) == 1
 
 
-def test_renew_all_standalone_renews_every_external_domain(renewing):
-    """--standalone is the other namespace, so `all` there means every external domain and no
-    bench is touched at all."""
-    renew(renewing.ctx, address="all", standalone=True, test_ca=True, force=True)
+def test_renew_external_renews_every_external_domain(renewing):
+    """`external` is the other namespace, so a bare `external` there means every external domain
+    and no bench is touched at all."""
+    renew(renewing.ctx, address="external", test_ca=True, force=True)
 
     renewing.external_all.assert_called_once_with(renewing.ctx, True, True)
     assert _renewed(renewing) == []
