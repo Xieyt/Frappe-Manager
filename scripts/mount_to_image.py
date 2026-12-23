@@ -61,6 +61,42 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def adopt_image(bench, output, app_image: str, nginx_image: str | None) -> tuple[str, str]:
+    """Put a CI-built image pair on this daemon and return it.
+
+    Nothing is baked here: an asset build on a live host costs minutes and gigabytes, and it is
+    the step that fails first when the disk is short. The companion is READ, never derived --
+    every fmx bake stamps it into the image's own `fm.nginx.image` label, which travels with the
+    artifact, so a bake in CI and a conversion on the server agree without sharing anything else.
+    """
+    from frappe_manager.site_manager.modules.transport import (
+        TransportError,
+        fetch_image,
+        resolve_recorded_nginx_image,
+    )
+
+    companion = nginx_image or resolve_recorded_nginx_image(bench.docker_client, app_image, output=output)
+    if not companion:
+        raise TransportError(
+            f"'{app_image}' carries no recorded nginx companion, so it was not built by fmx or predates "
+            f"the fm.nginx.image label. Pass --nginx-image to name the companion explicitly."
+        )
+    fetch_image(bench.docker_client, app_image, companion, output=output)
+    return app_image, companion
+
+
+def image_apps(docker, image: str) -> str:
+    """What the image says it was built from, out of its own `fm.apps` label.
+
+    Printed rather than enforced: the operator is adopting an image built elsewhere, and the one
+    thing worth seeing before the swap is which app refs went into it.
+    """
+    try:
+        return docker.image_labels(image).get("fm.apps") or ""
+    except Exception:
+        return ""
+
+
 def flatten_release_layout(bench, output, keep_release: bool) -> None:
     """Make ``workspace/frappe-bench`` a real directory again.
 
@@ -131,7 +167,6 @@ def main(argv: list[str] | None = None) -> int:
     from frappe_manager.services_manager.services import ServicesManager
     from frappe_manager.site_manager.bench_config import BenchConfig, BenchRuntime, Deployment, Deployments
     from frappe_manager.site_manager.site import Bench
-    from frappe_manager.utils.helpers import ImageRef
 
     config_path: Path = CLI_BENCHES_DIRECTORY / args.bench / CLI_BENCH_CONFIG_FILE_NAME
     if not config_path.exists():
@@ -167,14 +202,17 @@ def main(argv: list[str] | None = None) -> int:
     bench = Bench.get_object(args.bench, services, output_handler=output)
 
     if args.app_image:
-        app_image = args.app_image
-        nginx_image = args.nginx_image
-        if not nginx_image:
-            ref = ImageRef.parse(app_image)
-            if not ref.tag:
-                output.display_error(f"--app-image {app_image} names no tag, so its companion cannot be derived.")
-                return 2
-            nginx_image = f"{ref.name}-nginx:{ref.tag}"
+        from frappe_manager.site_manager.modules.transport import TransportError
+
+        try:
+            app_image, nginx_image = adopt_image(bench, output, args.app_image, args.nginx_image)
+        except TransportError as e:
+            output.display_error(str(e))
+            return 1
+
+        baked_apps = image_apps(bench.docker_client, app_image)
+        if baked_apps:
+            output.print(f"The image was built from: {baked_apps}")
     else:
         from frappe_manager.site_manager.modules.bake import BakeManager
 
@@ -229,7 +267,10 @@ def main(argv: list[str] | None = None) -> int:
         output.print(f"Apply it with: fmx restart {args.bench} --recreate")
         return 0
 
-    bench.docker_ops.start(services=[], force_recreate=True, pull="never")
+    # "missing", not "never", when the image came from a registry: fetch_image already put the
+    # pair on the daemon, and anything else the compose names is stock and present -- but a
+    # never-pull start turns any gap into docker's bare "No such image".
+    bench.docker_ops.start(services=[], force_recreate=True, pull="missing" if args.app_image else "never")
 
     from frappe_manager.site_manager.modules.deploy_orchestrator import pin_workers_to_current_deployment
 
