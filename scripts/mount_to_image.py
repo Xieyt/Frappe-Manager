@@ -18,6 +18,7 @@ you can lose before running it on one you cannot.
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -52,7 +53,53 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Write the record and the compose, but leave the containers alone. They keep running the mount shape until the next start.",
     )
+    parser.add_argument(
+        "--keep-release",
+        action="store_true",
+        help="After flattening the release layout, keep the old release directory instead of deleting it. It holds the apps and the virtualenv, which the image now carries.",
+    )
     return parser.parse_args(argv)
+
+
+def flatten_release_layout(bench, output, keep_release: bool) -> None:
+    """Make ``workspace/frappe-bench`` a real directory again.
+
+    A bench deployed by frappe-deployer has `frappe-bench` as a symlink to `release_<stamp>`,
+    and that layout exists to swap code between releases. An image bench's code lives in the
+    image, so after a conversion the symlink points at a directory holding one live copy of
+    apps and a virtualenv that nothing reads, and a bind that follows a symlink is resolved
+    once, at container creation, so the indirection can only mislead from here on.
+
+    The three directories an image bench binds -- sites, logs, config -- move into the real
+    directory by rename, which is instant and never copies site data.
+
+    Containers MUST be stopped first: their existing mounts resolve to the release directory's
+    inode, so moving it under a running container leaves it writing into a directory nothing
+    serves from.
+    """
+    workspace = bench.path / "workspace"
+    link = workspace / "frappe-bench"
+    if not link.is_symlink():
+        return
+
+    release = link.resolve()
+    output.print(f"Flattening the release layout: {release.name} becomes workspace/frappe-bench")
+
+    staging = workspace / "frappe-bench.new"
+    staging.mkdir()
+    for name in ("sites", "logs", "config"):
+        source = release / name
+        if source.exists():
+            source.rename(staging / name)
+
+    link.unlink()
+    staging.rename(link)
+
+    if keep_release:
+        output.print(f"Kept {release.name}; it holds the apps and virtualenv the image now carries.")
+        return
+    shutil.rmtree(release, ignore_errors=True)
+    output.print(f"Removed {release.name}")
 
 
 def _refusal(config, bench_name: str, disable_developer_mode: bool) -> str | None:
@@ -104,6 +151,10 @@ def main(argv: list[str] | None = None) -> int:
         output.print(f"{args.bench}: mount -> image")
         output.print(f"  image      {args.app_image or f'{repo}:<baked tag>'}")
         output.print("  binds      ./workspace  ->  workspace/frappe-bench's sites, logs, config")
+        link = config_path.parent / "workspace" / "frappe-bench"
+        if link.is_symlink():
+            kept = " (kept)" if args.keep_release else " (deleted: the image carries its apps and virtualenv)"
+            output.print(f"  layout     {link.resolve().name} becomes a real workspace/frappe-bench{kept}")
         if config.developer_mode:
             output.print("  developer_mode  true -> false")
         output.print("  the site tree, the database and the certificates are untouched")
@@ -155,6 +206,11 @@ def main(argv: list[str] | None = None) -> int:
     bench.bench_config.assert_runtime_coherent()
     bench.save_bench_config(print_message=False)
 
+    # Before any path is moved: a running container's binds already resolve to the release
+    # directory, and the recreate at the end is what re-resolves them.
+    bench.docker_ops.stop()
+    flatten_release_layout(bench, output, keep_release=args.keep_release)
+
     # A mount bench's sites/assets is a real directory of build output; an image bench needs
     # fmx's symlink to the assets baked OUTSIDE the sites bind. fmx refuses to replace a real
     # directory there (it may be user data), so the conversion moves it aside and lets the
@@ -199,9 +255,31 @@ def main(argv: list[str] | None = None) -> int:
                 f"assets until you run: fmx shell {args.bench} -c 'bench --site {site} clear-cache'"
             )
 
-    workspace = bench.path / "workspace" / "frappe-bench"
+    # Only now that the bench is up on the image: everything below is build output the image
+    # carries its own copy of, and an image bench binds none of it -- the workspace caches are
+    # not even reachable from inside the container any more, since the home directory is the
+    # image's. Left behind they are the largest dead thing on the disk.
+    workspace = bench.path / "workspace"
+    freed = 0
+    leftovers = [
+        *(workspace / "frappe-bench" / "sites").glob("assets.mount-*"),
+        workspace / ".cache",
+        workspace / ".yarn",
+    ]
+    for path in leftovers:
+        if not path.exists():
+            continue
+        freed += sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+        shutil.rmtree(path, ignore_errors=True)
+    if freed:
+        output.print(f"Removed {freed / 1e9:.1f} GB of build output the image now carries.")
+
+    bench_dir = workspace / "frappe-bench"
     output.effect(f"{args.bench} now runs {app_image}")
-    output.print(f"Its apps and env folders under {workspace} are no longer read by anything; the image carries them.")
+    if (bench_dir / "apps").exists():
+        output.print(
+            f"Its apps and env folders under {bench_dir} are no longer read by anything; the image carries them."
+        )
     return 0
 
 
