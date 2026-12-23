@@ -623,6 +623,22 @@ class BakeManager:
         arches -= {None, "unknown"}
         return arches or None
 
+    def _ensure_base_image(self, base_image: str) -> None:
+        """Put ``base_image`` on the daemon before anything runs it.
+
+        Every later step assumes it is there: the skeleton seed and the provisioning containers
+        run it with `--pull never` (the loaded-not-pulled trap that default exists for), and the
+        runtime build takes it as its FROM. On a machine that has never run a bench -- every CI
+        runner, which is what a bake is FOR -- the first of those fails with docker's own
+        `No such image`, which names no registry, no login state and no next command.
+        """
+        from frappe_manager.site_manager.modules.transport import TransportError, fetch_one
+
+        try:
+            fetch_one(self.docker_client, base_image, output=self.output)
+        except TransportError as e:
+            raise BakeError(str(e)) from e
+
     def _check_base_image_platform(self, base_image: str, platform: str) -> None:
         """Fail fast when the base image provably lacks the target platform.
 
@@ -670,6 +686,7 @@ class BakeManager:
         """
         base_image = self.resolve_base_image()
         self._assert_buildx()
+        self._ensure_base_image(base_image)
         tag = tag or self.resolve_tag()
         # Before the app image is built, because it is stamped INTO that image.
         nginx_tag = nginx_tag or self.default_nginx_image(tag)
