@@ -29,6 +29,6 @@ def test_a_name_that_matches_nothing_resolves_to_nothing():
 
 def test_a_dotted_name_is_never_given_a_suffix():
     """An alias is a real hostname. Appending to `sub.example.com` would address nothing, and under
-    `fm ssl --standalone` it would mangle a domain belonging to no bench at all."""
+    `fm ssl add external/DOMAIN` it would mangle a domain belonging to no bench at all."""
     assert resolve_known_name("sub.example.com", ["sub.example.com"]) == "sub.example.com"
     assert resolve_known_name("sub.example.com", SITES) is None

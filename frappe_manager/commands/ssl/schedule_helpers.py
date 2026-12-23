@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import sys
-
 import typer
 
 from frappe_manager.output_manager import blocks
@@ -91,18 +89,24 @@ def soonest_expiry(rows: list[dict]) -> int | None:
     return min(days) if days else None
 
 
-def wanted_entries(ctx: typer.Context, start_hour: int, minute: int) -> list[tuple[str, tuple[int, ...], int, str]]:
+def wanted_entries(
+    ctx: typer.Context, start_hour: int, minute: int, *, current: str
+) -> list[tuple[str, tuple[int, ...], int, str]]:
     """The crontab entries this host should carry.
 
-    The standalone line is written only when the host actually has external-domain certificates:
-    a second entry renewing nothing is one more thing for an operator to wonder about.
+    The standalone line is added fresh only when the host actually has external-domain
+    certificates, but an ALREADY-SCHEDULED one is always kept regardless of what certificates
+    exist right now: a transient read failure or every external cert turning non-renewable must
+    rebuild the entry, never silently drop it, since this function feeds the ordinary (no-scope)
+    `enable`, which the operator never asked to remove anything with.
     """
     binary = schedule.fmx_binary()
     hours = schedule.hours_for(start_hour)
+    existing_external = schedule.read_entries(current).get(schedule.STANDALONE_MARKER)
     _, external_rows = renewable_rows(ctx)
 
     entries = [(schedule.BENCH_MARKER, hours, minute, schedule.build_command(binary, standalone=False))]
-    if external_rows:
+    if external_rows or existing_external is not None:
         entries.append((schedule.STANDALONE_MARKER, hours, minute, schedule.build_command(binary, standalone=True)))
     return entries
 
@@ -125,36 +129,58 @@ def parse_at(value: str) -> int:
 
 
 def offer_schedule(ctx: typer.Context, *, yes: bool) -> None:
-    """After a real certificate is issued, say if nothing on this host will renew it.
+    """After a real certificate is issued, say if nothing on this host will renew it -- or if
+    something is scheduled but its recorded binary no longer runs, which is the same silent
+    failure wearing a schedule that looks healthy.
 
     This is the one moment the operator is thinking about the certificate, and 90 days later
     nothing will remind them.
     """
     output = get_output_handler(ctx)
     try:
-        if schedule.read_entries() or schedule.unmarked_fmx_lines():
-            return
-    except (schedule.CrontabUnavailableError, RuntimeError):
-        return
+        with schedule.schedule_lock_scope(operation="ssl schedule offer"):
+            current = schedule.read_crontab()
+            entries_found = schedule.read_entries(current)
+            unmarked = schedule.unmarked_fmx_lines(current)
+            bench_entry = entries_found.get(schedule.BENCH_MARKER)
+            external_entry_existing = entries_found.get(schedule.STANDALONE_MARKER)
+            broken = (bench_entry is not None and not schedule.binary_runs(bench_entry.command)) or (
+                external_entry_existing is not None and not schedule.binary_runs(external_entry_existing.command)
+            )
 
-    output.warning("Nothing on this host renews certificates; this one expires in 90 days")
+            if (entries_found or unmarked) and not broken:
+                return
 
-    # A non-interactive run must never hang on a prompt, and --yes means "do what I typed", which
-    # was `ssl add`, not `schedule enable`.
-    if yes or not sys.stdin.isatty():
-        blocks.hint(output, "fmx ssl schedule enable", "nothing renews it otherwise")
-        return
+            if broken:
+                output.warning("Certificate renewal is scheduled, but the recorded binary no longer runs")
+            else:
+                output.warning("Nothing on this host renews certificates; this one expires in 90 days")
 
-    if not typer.confirm("Schedule daily renewal now?", default=False):
-        blocks.hint(output, "fmx ssl schedule enable", "when you want it scheduled")
-        return
+            if yes:
+                blocks.hint(output, "fmx ssl schedule enable", "nothing renews it otherwise")
+                return
 
-    minute = schedule.pick_minute()
-    entries = wanted_entries(ctx, schedule.DEFAULT_HOUR, minute)
-    try:
-        schedule.write_crontab(schedule.apply_entries(schedule.read_crontab(), entries))
-    except RuntimeError as error:
-        output.display_error(str(error))
+            choice = output.prompt_ask(
+                prompt="Repoint the broken schedule now?" if broken else "Schedule daily renewal now?",
+                choices=["yes", "no"],
+                default="no",
+            )
+            if choice != "yes":
+                blocks.hint(output, "fmx ssl schedule enable", "when you want it scheduled")
+                return
+
+            reference = bench_entry or external_entry_existing
+            minute = reference.minute if reference else schedule.pick_minute()
+            start_hour = reference.hours[0] if reference else schedule.DEFAULT_HOUR
+
+            try:
+                entries = wanted_entries(ctx, start_hour, minute, current=current)
+                schedule.write_crontab(schedule.apply_entries(current, entries))
+            except (RuntimeError, schedule.NoFmxBinaryError) as error:
+                output.display_error(str(error))
+                return
+
+            times = [f"{hour:02d}:{minute:02d}" for hour in schedule.hours_for(start_hour)]
+            blocks.total(output, "scheduled", f"renewal runs {' and '.join(times)}")
+    except (schedule.CrontabUnavailableError, schedule.CrontabReadError, RuntimeError):
         return
-    times = [f"{hour:02d}:{minute:02d}" for hour in schedule.hours_for(schedule.DEFAULT_HOUR)]
-    blocks.total(output, "scheduled", f"renewal runs {' and '.join(times)}")

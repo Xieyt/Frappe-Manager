@@ -14,7 +14,7 @@ from frappe_manager.utils.process_lock import bench_lock_scope
 
 from .bench_helpers import _add_bench_certificate, _prompt_for_domain, _resolve_domains
 from .external_helpers import _add_external_certificate, _external_certificate_rows
-from .helpers import get_output_handler, split_ssl_address
+from .helpers import get_output_handler, refuse_external_all, split_ssl_address
 from .schedule_helpers import offer_schedule
 
 
@@ -124,14 +124,14 @@ def add_certificate(
         bool,
         typer.Option(
             "--skip-dns-check",
-            help="Skip the DNS pre-check. Standalone mode, or a bench dns01 issuance with --cname.",
+            help="Skip the DNS pre-check. An external/DOMAIN issuance, or a bench dns01 issuance with --cname.",
         ),
     ] = False,
     wait_for_dns: Annotated[
         bool,
         typer.Option(
             "--wait-for-dns",
-            help="Wait up to 5 min for the CNAME. Standalone mode, or a bench dns01 issuance with --cname.",
+            help="Wait up to 5 min for the CNAME. An external/DOMAIN issuance, or a bench dns01 issuance with --cname.",
         ),
     ] = False,
     custom: Annotated[
@@ -294,6 +294,9 @@ def add_certificate(
         raise typer.Exit(2)
 
     if is_external:
+        if domain == RESERVED_BENCH_NAME:
+            refuse_external_all(get_output_handler(ctx), accepts="Name the exact domain: 'external/DOMAIN'.")
+
         if not domain:
             output = get_output_handler(ctx)
             output.display_error("A domain is required: use 'external/DOMAIN'")
@@ -315,6 +318,9 @@ def add_certificate(
             cert_path=cert,
             key_path=key,
         )
+
+        if not dev and not custom:
+            offer_schedule(ctx, yes=yes)
 
         output = get_output_handler(ctx)
         # json_result is this command's own --json flag; a plain run must never re-read the

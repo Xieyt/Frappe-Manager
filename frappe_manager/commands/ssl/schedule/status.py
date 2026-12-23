@@ -51,11 +51,13 @@ def status(
         _apply_fields(fields)
 
     try:
-        entries = schedule.read_entries()
-        unmarked = schedule.unmarked_fmx_lines()
-    except schedule.CrontabUnavailableError as error:
+        current = schedule.read_crontab()
+    except (schedule.CrontabUnavailableError, schedule.CrontabReadError) as error:
         output.display_error(str(error))
         raise typer.Exit(1) from error
+
+    entries = schedule.read_entries(current)
+    unmarked = schedule.unmarked_fmx_lines(current)
 
     bench_rows, external_rows = renewable_rows(ctx)
 
@@ -104,10 +106,24 @@ def status(
 
     at_risk = bench_rows + external_rows
     soonest = soonest_expiry(at_risk)
+    soonest_external = soonest_expiry(external_rows)
 
     bench_entry = entries.get(schedule.BENCH_MARKER)
-    broken = bench_entry is not None and not schedule.binary_runs(bench_entry.command)
-    state = "not scheduled" if bench_entry is None else ("command missing" if broken else "enabled")
+    external_entry = entries.get(schedule.STANDALONE_MARKER)
+    bench_broken = bench_entry is not None and not schedule.binary_runs(bench_entry.command)
+    external_broken = external_entry is not None and not schedule.binary_runs(external_entry.command)
+    external_uncovered = bool(external_rows) and external_entry is None
+
+    if bench_entry is None:
+        state = "not scheduled"
+    elif bench_broken:
+        state = "command missing"
+    elif external_broken:
+        state = "external command missing"
+    elif external_uncovered:
+        state = "external domains not covered"
+    else:
+        state = "enabled"
 
     if output.wants_structured_data:
         output.print_data(
@@ -115,7 +131,7 @@ def status(
                 "state": state,
                 "times": bench_entry.times if bench_entry else [],
                 "command": bench_entry.command if bench_entry else None,
-                "standalone": schedule.STANDALONE_MARKER in entries,
+                "standalone": external_entry is not None,
                 "renewable_certificates": len(at_risk),
                 "soonest_expiry_days": soonest,
                 "unmarked_entries": unmarked,
@@ -127,9 +143,14 @@ def status(
     if bench_entry is not None:
         card.fact("runs", " and ".join(bench_entry.times))
         card.fact("command", bench_entry.command.split(" >>")[0])
-        if schedule.STANDALONE_MARKER in entries:
-            card.fact("external domains", "renewed by a second entry")
-        if broken:
+        if external_entry is not None:
+            label = "command missing, so nothing renews them" if external_broken else "renewed by a second entry"
+            card.fact("external domains", label)
+        elif external_rows:
+            soonest_text = f", soonest expires in {soonest_external} days" if soonest_external is not None else ""
+            card.fact("external domains", f"{len(external_rows)} certificates not covered by any entry{soonest_text}")
+            card.fact("fix", "fmx ssl schedule enable external")
+        if bench_broken:
             card.fact("problem", f"{bench_entry.binary} is not there any more, so nothing renews")
             card.fact("fix", "fmx ssl schedule enable")
     else:

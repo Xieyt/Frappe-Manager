@@ -64,13 +64,13 @@ def _build_standalone_nginx(services_manager) -> StandaloneNginxConfigManager:
 
 
 def _refuse_if_already_served(services_manager, domain: str, output) -> None:
-    """Refuse a standalone certificate for a hostname something else already serves.
+    """Refuse an external-domain certificate for a hostname something else already serves.
 
     A standalone vhost is a PLACEHOLDER for a domain with no backend, and it is written into the
     shared conf.d the moment `add` starts. Pointed at a bench's domain it is a second server block
     for that name, so the bench starts answering 503 before the certificate is even issued -- a
     typo in the address took a live site down. The registry check above only knows domains that
-    already have a standalone certificate, which this one by definition does not.
+    already have an external-domain certificate, which this one by definition does not.
     """
     bench_service = BenchService(CLI_BENCHES_DIRECTORY, services_manager)
     for bench_name in bench_service.get_bench_names():
@@ -172,7 +172,7 @@ def _add_external_certificate(
         output.display_error("A DNS credential label (--dns-provider) can only be used with DNS-01 challenge")
         raise typer.Exit(2)
 
-    output.change_head(f"Adding SSL certificate for {domain} (standalone mode)")
+    output.change_head(f"Adding SSL certificate for {domain}")
 
     try:
         if dev:

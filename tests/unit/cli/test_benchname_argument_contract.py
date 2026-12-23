@@ -57,6 +57,9 @@ from frappe_manager.utils.callbacks import (
     bench_site_callback,
     sitename_callback,
     sites_autocompletion_callback,
+    ssl_bench_all_autocompletion_callback,
+    ssl_domain_all_autocompletion_callback,
+    ssl_domain_autocompletion_callback,
 )
 
 # The positional is called `benchname` on the commands that take a bench NAME, and `address` on
@@ -265,11 +268,14 @@ EXCEPTIONS: dict[str, BenchnameSpec] = {
     # domain half on through `ctx.obj["domain"]`. It deliberately does NOT require the bench to
     # exist: the `external` address puts a domain belonging to no bench in this position.
     #
-    # They share the callback and the completer and SPLIT on the metavar, because the forms each
-    # one will act on differ and a usage line must not advertise a refusal. `add` and `remove`
-    # reject a bare `all` on blast radius (a certificate per domain of every bench crosses Let's
-    # Encrypt's rate limit; dropping every certificate is a fleet-wide move to plain HTTP), while
-    # `renew all` is the reason the form exists. `list` reports per BENCH and rejects a domain.
+    # They share the callback and SPLIT on the metavar, because the forms each one will act on
+    # differ and a usage line must not advertise a refusal. `add` and `remove` reject a bare `all`
+    # on blast radius (a certificate per domain of every bench crosses Let's Encrypt's rate limit;
+    # dropping every certificate is a fleet-wide move to plain HTTP), while `renew all` is the
+    # reason the form exists. `list` reports per BENCH and rejects a domain. Each of the three also
+    # gets its OWN completer, not `bench_domain_autocompletion_callback`: that one offers neither
+    # `all` nor `external`, which `fm ngrok` and `fm domain remove` (its other two callers) must
+    # never see completed, since neither accepts them.
     **{
         f"fm ssl {sub}": BenchnameSpec(
             help="Bench, or BENCH/DOMAIN to act on one hostname it serves. 'BENCH/all' means every domain of that bench; 'external/DOMAIN' is for a domain with no bench.",
@@ -277,7 +283,7 @@ EXCEPTIONS: dict[str, BenchnameSpec] = {
             default=None,
             required=False,
             type_name="str",
-            autocompletion=bench_domain_autocompletion_callback,
+            autocompletion=ssl_domain_autocompletion_callback,
             callback=bench_domain_callback,
         )
         for sub in ("add", "remove")
@@ -288,7 +294,7 @@ EXCEPTIONS: dict[str, BenchnameSpec] = {
         default=None,
         required=False,
         type_name="str",
-        autocompletion=bench_domain_autocompletion_callback,
+        autocompletion=ssl_domain_all_autocompletion_callback,
         callback=bench_domain_callback,
     ),
     "fm ssl list": BenchnameSpec(
@@ -297,7 +303,7 @@ EXCEPTIONS: dict[str, BenchnameSpec] = {
         default=None,
         required=False,
         type_name="str",
-        autocompletion=bench_domain_autocompletion_callback,
+        autocompletion=ssl_bench_all_autocompletion_callback,
         callback=bench_domain_callback,
     ),
     # Five commands address a SITE, for four different reasons, and all five share the one
@@ -350,8 +356,8 @@ EXCEPTIONS: dict[str, BenchnameSpec] = {
     },
     # `fm ngrok` and `fm domain remove` share `BenchServedDomainArgument`: a certificate/tunnel/
     # alias-removal target is a served hostname rather than a site, so the population is DOMAINS,
-    # and (unlike the `ssl` pair above) the bench must exist -- neither command has a `--standalone`
-    # mode to exempt from that check.
+    # and (unlike the `ssl` pair above) the bench must exist -- neither command has an `external`
+    # namespace to exempt from that check.
     #
     # `fm ngrok` left the canonical block when the tunnel learned which hostname it answers for. One
     # tunnel rewrites the Host header to ONE name, so on a multi-site bench it reaches exactly one
@@ -557,6 +563,12 @@ def test_shared_callables_are_the_same_object_everywhere():
         # fan out over every site offer `all` where the interactive menu already offered it.
         bench_site_all_autocompletion_callback,
         bench_domain_autocompletion_callback,
+        # One completer per `ssl` command, each offering only the reserved words that command
+        # actually accepts: `external` nothing completes toward reads like a word that does not
+        # exist, the same reasoning that put `all` beside the bench names above.
+        ssl_domain_autocompletion_callback,
+        ssl_domain_all_autocompletion_callback,
+        ssl_bench_all_autocompletion_callback,
     }
 
     # Each completer reaches exactly the arguments whose callback accepts what it offers. A
@@ -589,12 +601,11 @@ def test_shared_callables_are_the_same_object_everywhere():
     }
     assert by_completer[bench_domain_autocompletion_callback] == {
         "fm ngrok",
-        "fm ssl add",
-        "fm ssl list",
-        "fm ssl remove",
-        "fm ssl renew",
         "fm domain remove",
     }
+    assert by_completer[ssl_domain_autocompletion_callback] == {"fm ssl add", "fm ssl remove"}
+    assert by_completer[ssl_domain_all_autocompletion_callback] == {"fm ssl renew"}
+    assert by_completer[ssl_bench_all_autocompletion_callback] == {"fm ssl list"}
     assert by_completer[bench_all_autocompletion_callback] == {"fm migrate"}
 
 
@@ -612,8 +623,8 @@ def test_commands_without_any_benchname_callback_are_only_the_documented_ones():
 def test_commands_that_skip_the_must_exist_check_are_only_the_documented_ones():
     """The narrower contract the test above stopped covering once the `ssl` commands gained a
     callback of their own: they have one now, but `bench_domain_callback` deliberately does NOT
-    require the bench to exist, because `--standalone` puts a domain belonging to no bench into that
-    same position.
+    require the bench to exist, because the `external` namespace puts a domain belonging to no
+    bench into that same position.
 
     Five callbacks run the check, all of them through `_resolve_bench`: `sitename_callback`,
     `bench_site_callback`, `bench_site_all_callback`, `bench_served_domain_callback`, and

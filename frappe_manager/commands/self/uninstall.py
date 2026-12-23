@@ -13,6 +13,7 @@ from frappe_manager.commands.arguments import JsonFieldsOption, JsonResultOption
 from frappe_manager.docker import DockerClient
 from frappe_manager.exceptions import FrappeManagerException
 from frappe_manager.output_manager import blocks, get_global_output_handler, spinner
+from frappe_manager.ssl_manager import renewal_schedule as schedule
 from frappe_manager.ssl_manager.trust_store_manager import TrustStoreManager
 from frappe_manager.utils.prune import format_size
 from frappe_manager.utils.uninstall import Scope, TeardownPlan, plan_teardown
@@ -68,6 +69,10 @@ def _print_plan(output, plan: TeardownPlan, *, keep_backups: bool, keep_images: 
             blocks.row(output, "rmi", image)
     elif not keep_images:
         blocks.total(output, "Images", "none of fmx's images are present")
+    if plan.schedule:
+        blocks.total(output, "Schedule", f"{len(plan.schedule)} renewal entry/entries removed from the crontab")
+        for description in plan.schedule:
+            blocks.row(output, "remove", description)
     if plan.trust:
         blocks.total(output, "Trust", "fmx's dev CA is removed from")
         for entry in plan.trust:
@@ -106,6 +111,7 @@ def _plan_data(plan: TeardownPlan, *, keep_backups: bool, keep_images: bool) -> 
             ],
             "total_bytes": plan.total_size,
             "images": plan.images,
+            "schedule": plan.schedule,
             "trust": [
                 {"store": entry.store, "location": entry.location, "privileged": entry.privileged}
                 for entry in plan.trust
@@ -296,7 +302,15 @@ def uninstall(
     failures: list[str] = []
     # Counted here rather than at each block: every counter below lives inside its own `if`,
     # so a result built from them would hit an unbound name on any host missing that scope.
-    removed_counts = {"containers": 0, "volumes": 0, "networks": 0, "images": 0, "trust_stores": 0, "bytes": 0}
+    removed_counts = {
+        "containers": 0,
+        "volumes": 0,
+        "networks": 0,
+        "images": 0,
+        "trust_stores": 0,
+        "bytes": 0,
+        "schedule": 0,
+    }
 
     if docker is not None and plan.containers:
         removed_containers = 0
@@ -374,6 +388,18 @@ def uninstall(
                     failures.append(f"image {image}: {e}")
         output.effect(f"Removed {removed_images} image(s)")
         removed_counts["images"] = removed_images
+
+    if plan.schedule:
+        try:
+            schedule.write_crontab(schedule.apply_entries(schedule.read_crontab(), []))
+            output.effect(f"Removed {len(plan.schedule)} crontab renewal entries")
+            removed_counts["schedule"] = len(plan.schedule)
+        except schedule.CrontabUnavailableError:
+            # The plan was built from a readable crontab; losing the binary between plan and
+            # apply leaves nothing to remove rather than a failed uninstall.
+            pass
+        except RuntimeError as e:
+            failures.append(f"crontab: {e}")
 
     if plan.trust:
         removed, trust_failures = TrustStoreManager(output).uninstall()

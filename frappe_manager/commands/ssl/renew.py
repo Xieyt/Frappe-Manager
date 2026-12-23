@@ -15,7 +15,7 @@ from frappe_manager.utils.callbacks import RESERVED_BENCH_NAME, prompt_for_bench
 from frappe_manager.utils.site import resolve_known_name
 
 from .external_helpers import _external_certificate_rows, _renew_all_external_certificates, _renew_external_certificate
-from .helpers import get_output_handler, split_ssl_address
+from .helpers import get_output_handler, refuse_external_all, split_ssl_address
 
 
 def _issuer(certificate_type: str, test_ca: bool) -> str:
@@ -143,6 +143,12 @@ def renew(
     is_external, external_domain = split_ssl_address(address, domain)
 
     if is_external:
+        if external_domain == RESERVED_BENCH_NAME:
+            refuse_external_all(
+                get_output_handler(ctx),
+                accepts="Use 'external/DOMAIN' for one, or bare 'external' for every external domain.",
+            )
+
         if external_domain is None:
             output = get_output_handler(ctx)
             wants_data = output.wants_structured_data

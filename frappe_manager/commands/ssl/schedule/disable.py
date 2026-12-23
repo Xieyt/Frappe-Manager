@@ -44,66 +44,83 @@ def disable(
 
     output = get_output_handler(ctx)
 
-    try:
-        current = schedule.read_crontab()
-    except schedule.CrontabUnavailableError as error:
-        output.display_error(str(error))
-        raise typer.Exit(1) from error
+    with schedule.schedule_lock_scope(operation="ssl schedule disable"):
+        try:
+            current = schedule.read_crontab()
+        except (schedule.CrontabUnavailableError, schedule.CrontabReadError) as error:
+            output.display_error(str(error))
+            raise typer.Exit(1) from error
 
-    entries = schedule.read_entries(current)
-    unmarked = schedule.unmarked_fmx_lines(current)
+        entries = schedule.read_entries(current)
+        unmarked = schedule.unmarked_fmx_lines(current)
 
-    if scope == RESERVED_EXTERNAL_NAME:
-        target = entries.get(schedule.STANDALONE_MARKER)
-        if target is None:
-            blocks.total(output, "schedule", "external domains are not scheduled, so there is nothing to remove")
+        if scope == RESERVED_EXTERNAL_NAME:
+            target = entries.get(schedule.STANDALONE_MARKER)
+            if target is None:
+                blocks.total(output, "schedule", "external domains are not scheduled, so there is nothing to remove")
+                return
+
+            if not yes:
+                when = " and ".join(target.times)
+                output.warning(
+                    f"External domain renewal runs {when}: removing it means those certificates expire without warning"
+                )
+                choice = output.prompt_ask(
+                    prompt="Remove it?",
+                    choices=["yes", "no"],
+                    default="no",
+                    required_flag="--yes or -y",
+                )
+                if choice != "yes":
+                    blocks.aborted(output, "the schedule is untouched")
+                    return
+
+            bench_entry = entries.get(schedule.BENCH_MARKER)
+            kept = (
+                [(bench_entry.marker, bench_entry.hours, bench_entry.minute, bench_entry.command)]
+                if bench_entry
+                else []
+            )
+            try:
+                schedule.write_crontab(schedule.apply_entries(current, kept))
+            except RuntimeError as error:
+                output.display_error(str(error))
+                raise typer.Exit(1) from error
+
+            blocks.total(output, "removed", "nothing renews external domain certificates on this host now")
+            return
+
+        if not entries:
+            if unmarked:
+                output.display_error(
+                    "Nothing here was scheduled by fmx, but this crontab already renews certificates:\n  "
+                    + "\n  ".join(unmarked)
+                    + "\nfmx will not remove an entry it did not write; edit it with 'crontab -e'"
+                )
+                raise typer.Exit(1)
+            blocks.total(output, "schedule", "not set, so there is nothing to remove")
             return
 
         if not yes:
-            when = " and ".join(target.times)
-            output.warning(
-                f"External domain renewal runs {when}: removing it means those certificates expire without warning"
+            bench_entry = entries.get(schedule.BENCH_MARKER)
+            when = " and ".join(bench_entry.times) if bench_entry else "the recorded times"
+            output.warning(f"Renewal runs {when}: removing it means certificates expire without warning")
+            choice = output.prompt_ask(
+                prompt="Remove it?",
+                choices=["yes", "no"],
+                default="no",
+                required_flag="--yes or -y",
             )
-            if not typer.confirm("Remove it?", default=False):
+            if choice != "yes":
                 blocks.aborted(output, "the schedule is untouched")
                 return
 
-        bench_entry = entries.get(schedule.BENCH_MARKER)
-        kept = [(bench_entry.marker, bench_entry.hours, bench_entry.minute, bench_entry.command)] if bench_entry else []
         try:
-            schedule.write_crontab(schedule.apply_entries(current, kept))
+            schedule.write_crontab(schedule.apply_entries(current, []))
         except RuntimeError as error:
             output.display_error(str(error))
             raise typer.Exit(1) from error
 
-        blocks.total(output, "removed", "nothing renews external domain certificates on this host now")
-        return
-
-    if not entries:
+        blocks.total(output, "removed", "nothing renews certificates on this host now")
         if unmarked:
-            output.display_error(
-                "Nothing here was scheduled by fmx, but this crontab already renews certificates:\n  "
-                + "\n  ".join(unmarked)
-                + "\nfmx will not remove an entry it did not write; edit it with 'crontab -e'"
-            )
-            raise typer.Exit(1)
-        blocks.total(output, "schedule", "not set, so there is nothing to remove")
-        return
-
-    if not yes:
-        bench_entry = entries.get(schedule.BENCH_MARKER)
-        when = " and ".join(bench_entry.times) if bench_entry else "the recorded times"
-        output.warning(f"Renewal runs {when}: removing it means certificates expire without warning")
-        if not typer.confirm("Remove it?", default=False):
-            blocks.aborted(output, "the schedule is untouched")
-            return
-
-    try:
-        schedule.write_crontab(schedule.apply_entries(current, []))
-    except RuntimeError as error:
-        output.display_error(str(error))
-        raise typer.Exit(1) from error
-
-    blocks.total(output, "removed", "nothing renews certificates on this host now")
-    if unmarked:
-        output.warning("These lines are still there and were not written by fmx:\n  " + "\n  ".join(unmarked))
+            output.warning("These lines are still there and were not written by fmx:\n  " + "\n  ".join(unmarked))

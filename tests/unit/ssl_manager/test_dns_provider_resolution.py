@@ -151,7 +151,7 @@ def test_a_certificate_without_the_label_field_still_resolves(tmp_path):
 
 
 def test_no_bench_config_at_all_uses_the_global_scope(tmp_path):
-    """Standalone certificates (`fm ssl add --standalone`) have no bench to carry labels."""
+    """External-domain certificates (`fm ssl add external/DOMAIN`) have no bench to carry labels."""
     body = '[ssl.dns_providers.cloudflare]\napi_token = "tok-GLOBAL"\n'
 
     with _global_config(tmp_path, body):

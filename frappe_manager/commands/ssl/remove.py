@@ -9,7 +9,7 @@ from frappe_manager.utils.process_lock import bench_lock_scope
 
 from .bench_helpers import _prompt_for_domain, _remove_bench_certificate, _resolve_certificates_to_remove
 from .external_helpers import _remove_external_certificate
-from .helpers import get_output_handler, split_ssl_address
+from .helpers import get_output_handler, refuse_external_all, split_ssl_address
 
 
 @example(
@@ -59,6 +59,9 @@ def remove_certificate(
     is_external, _ = split_ssl_address(address)
 
     if is_external:
+        if domain == RESERVED_BENCH_NAME:
+            refuse_external_all(get_output_handler(ctx), accepts="Name the exact domain: 'external/DOMAIN'.")
+
         if not domain:
             output = get_output_handler(ctx)
             output.display_error("A domain is required: use 'external/DOMAIN'")

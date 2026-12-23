@@ -137,6 +137,16 @@ FOREIGN = {
     "--renew",  # acme.sh
 }
 
+# Flags fmx USED to accept, nameable only where we tell an operator they stopped working.
+# The check's job is to catch a page claiming a flag works; a page saying one was removed is the
+# opposite, and an upgrade note that cannot name the flag is useless to whoever greps their
+# scripts for it. Narrow on purpose: a removal is nameable on the upgrade page alone, so the same
+# string in a task or reference page is still caught.
+REMOVED_FLAGS = {
+    "--standalone": "1.1.0, replaced by the external/<domain> address",
+}
+REMOVALS_PAGE = Path("docs/tasks/upgrade-fmx.mdx")
+
 DASHES = {"\u2014": "em dash", "\u2013": "en dash", "\u2015": "horizontal bar", "\u2012": "figure dash"}
 
 # Every language id (and alias) `@shikijs/langs` ships, plus the ones Shiki special-cases
@@ -571,8 +581,9 @@ def check_flags(files: list[Path], real: set[str]) -> dict[str, set[str]]:
     for f in files:
         for m in re.finditer(r"(?<![\w-])(--[a-z][a-z0-9-]{2,})", f.read_text()):
             flag = m.group(1)
-            if flag not in real:
-                unknown.setdefault(flag, set()).add(str(f))
+            if flag in real or (f == REMOVALS_PAGE and flag in REMOVED_FLAGS):
+                continue
+            unknown.setdefault(flag, set()).add(str(f))
     return unknown
 
 
@@ -753,6 +764,8 @@ def check_message_commands(
                     names = token.split("=", 1)[0].split("/")
                     if any(name in FOREIGN or name in container_flags for name in names):
                         continue
+                    if path == REMOVALS_PAGE and all(name in REMOVED_FLAGS for name in names):
+                        continue
                     missing = [name for name in names if name not in shape["flags"]]
                     if missing:
                         problems.append(f"{path}: '{command}' does not accept {', '.join(missing)}")
@@ -878,6 +891,8 @@ def check_doc_commands(
                     elif token.startswith("-"):
                         names = token.split("=", 1)[0].split("/")
                         if any(name in FOREIGN or name in root_flags or name in container_flags for name in names):
+                            continue
+                        if f == REMOVALS_PAGE and all(name in REMOVED_FLAGS for name in names):
                             continue
                         missing = [name for name in names if name not in shape["flags"]]
                         if missing:

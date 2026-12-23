@@ -224,9 +224,9 @@ class TestCertificateFields:
             "enabled": True,
             "hsts": "off",
             "acme_client": "certbot",
-            # None because a standalone certificate has no bench, so there is no bench-scoped
-            # `[ssl.dns_providers]` for a label to name; `fm ssl add` refuses --dns-provider
-            # together with --standalone rather than record a binding nothing reads.
+            # None because an external-domain certificate has no bench, so there is no bench-scoped
+            # `[ssl.dns_providers]` for a label to name; it is resolved at the global scope instead
+            # and never stored on the certificate itself.
             "dns_provider": None,
             "delegation_cname": None,
         }

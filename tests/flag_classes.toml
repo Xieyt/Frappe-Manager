@@ -374,11 +374,11 @@
 
 ["ssl schedule enable"]
 "--at" = { class = "unit", test = "tests/unit/commands/test_ssl_schedule_contract.py" }
-"--dry-run" = { class = "unit", test = "tests/unit/ssl_manager/test_renewal_schedule.py" }
-"--yes" = { class = "unit", test = "tests/unit/ssl_manager/test_renewal_schedule.py" }
+"--dry-run" = { class = "unit", test = "tests/unit/commands/test_ssl_schedule_contract.py" }
+"--yes" = { class = "unit", test = "tests/unit/commands/test_ssl_schedule_contract.py" }
 
 ["ssl schedule disable"]
-"--yes" = { class = "unit", test = "tests/unit/ssl_manager/test_renewal_schedule.py" }
+"--yes" = { class = "unit", test = "tests/unit/commands/test_ssl_schedule_contract.py" }
 
 ["ssl renew"]
 "--fields" = { class = "unit", owner = "missing" }

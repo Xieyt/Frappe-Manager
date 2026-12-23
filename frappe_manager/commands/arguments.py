@@ -100,6 +100,9 @@ from frappe_manager.utils.callbacks import (
     bench_site_callback,
     sitename_callback,
     sites_autocompletion_callback,
+    ssl_bench_all_autocompletion_callback,
+    ssl_domain_all_autocompletion_callback,
+    ssl_domain_autocompletion_callback,
 )
 
 # Metavars use `BENCH(/SITE)` rather than the conventional `BENCH[/SITE]`, and not by preference.
@@ -175,7 +178,7 @@ BenchDomainArgument = Annotated[
     typer.Argument(
         metavar="BENCH(/DOMAIN)|external",
         help="Bench, or BENCH/DOMAIN to act on one hostname it serves. 'BENCH/all' means every domain of that bench; 'external/DOMAIN' is for a domain with no bench.",
-        autocompletion=bench_domain_autocompletion_callback,
+        autocompletion=ssl_domain_autocompletion_callback,
         callback=bench_domain_callback,
     ),
 ]
@@ -207,7 +210,7 @@ BenchDomainAllArgument = Annotated[
     typer.Argument(
         metavar="BENCH(/DOMAIN)|all|external",
         help="Bench, BENCH/DOMAIN for one hostname, 'BENCH/all' for every domain of that bench, 'all' for every bench, or 'external(/DOMAIN)' for an external domain.",
-        autocompletion=bench_domain_autocompletion_callback,
+        autocompletion=ssl_domain_all_autocompletion_callback,
         callback=bench_domain_callback,
     ),
 ]
@@ -225,7 +228,7 @@ BenchOnlyAllArgument = Annotated[
     typer.Argument(
         metavar="BENCH|all|external",
         help="Bench, or 'all' for every bench and the external domains together. Required: there is no default bench to fall back on. Naming a single domain is refused: this reports every certificate the bench holds.",
-        autocompletion=bench_domain_autocompletion_callback,
+        autocompletion=ssl_bench_all_autocompletion_callback,
         callback=bench_domain_callback,
     ),
 ]

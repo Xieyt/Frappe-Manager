@@ -312,3 +312,53 @@ class TestTheRegistryOrder:
 
         assert callbacks._bench_names() == ["atelier", "shop", "warehouse"]
         assert callbacks.resolve_bench_targets("all") == ["atelier", "shop", "warehouse"]
+
+
+class TestTheSslAddressCompletions:
+    """`external` and `all` offered only where the `ssl` command that owns the completer actually
+    accepts them: `add`/`remove` need a domain so only `external/DOMAIN` is offered, `renew` fans
+    out so `all` joins it, and `list` refuses a domain part so nothing follows a separator.
+    """
+
+    def test_add_and_remove_offer_external_but_only_as_a_domain(self, benches, monkeypatch):
+        make_bench(benches, BENCH)
+        monkeypatch.setattr(callbacks, "_external_domain_names", lambda: ["ext.example.com"])
+
+        assert callbacks.ssl_domain_autocompletion_callback("") == [BENCH, "external"]
+        assert callbacks.ssl_domain_autocompletion_callback("external/") == ["external/ext.example.com"]
+        # 'all' never appears: add/remove refuse it outright, unlike renew.
+        assert "all" not in callbacks.ssl_domain_autocompletion_callback("")
+
+    def test_add_and_remove_still_complete_a_benchs_own_domains(self, benches):
+        bench = make_bench(benches, BENCH)
+        record_sites(bench, PRIMARY_SITE, aliases={PRIMARY_SITE: ["www.shop.example.com"]})
+
+        assert callbacks.ssl_domain_autocompletion_callback("shop/") == [
+            f"{BENCH}/{PRIMARY_SITE}",
+            f"{BENCH}/www.shop.example.com",
+        ]
+
+    def test_renew_offers_all_and_external_together(self, benches, monkeypatch):
+        make_bench(benches, BENCH)
+        monkeypatch.setattr(callbacks, "_external_domain_names", lambda: ["ext.example.com"])
+
+        assert callbacks.ssl_domain_all_autocompletion_callback("") == [BENCH, "all", "external"]
+        assert callbacks.ssl_domain_all_autocompletion_callback("external/") == ["external/ext.example.com"]
+
+    def test_list_offers_all_and_external_but_never_a_domain(self, benches):
+        make_bench(benches, BENCH)
+
+        assert callbacks.ssl_bench_all_autocompletion_callback("") == [BENCH, "all", "external"]
+        # `list` refuses a domain part on every form, so a separator is never meaningful here.
+        assert callbacks.ssl_bench_all_autocompletion_callback("external/") == []
+
+    def test_an_unreadable_registry_offers_nothing_rather_than_raising(self, benches, tmp_path, monkeypatch):
+        # A FILE where the registry's parent directory belongs: `ExternalDomainConfigManager`
+        # unconditionally `mkdir`s it, so this is what actually raises, unlike a merely-absent path.
+        make_bench(benches, BENCH)
+        blocked = tmp_path / "blocked"
+        blocked.write_text("not a directory")
+        monkeypatch.setattr("frappe_manager.CLI_SERVICES_DIRECTORY", blocked)
+
+        assert callbacks._external_domain_names() == []
+        assert callbacks.ssl_domain_autocompletion_callback("external/") == []

@@ -109,7 +109,7 @@ class SSLCertificateManager:
             config_save_callback: Optional callback to save config after modifications
             bench_config: The owning bench's config, so an add/remove can record itself as
                 in-progress BEFORE acting (`begin_ssl_operation`/`end_ssl_operation`) and a kill
-                leaves `[ssl.pending]` behind instead of nothing. None for standalone
+                leaves `[ssl.pending]` behind instead of nothing. None for external-domain
                 certificates, which have no bench config and use their own marker (the nginx
                 vhost file itself) instead.
 

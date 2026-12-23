@@ -71,51 +71,62 @@ def enable(
     start_hour = parse_at(at) if at else schedule.DEFAULT_HOUR
     only_external = scope == RESERVED_EXTERNAL_NAME
 
-    try:
-        current = schedule.read_crontab()
-    except schedule.CrontabUnavailableError as error:
-        output.display_error(str(error))
-        raise typer.Exit(1) from error
+    with schedule.schedule_lock_scope(operation="ssl schedule enable"):
+        try:
+            current = schedule.read_crontab()
+        except (schedule.CrontabUnavailableError, schedule.CrontabReadError) as error:
+            output.display_error(str(error))
+            raise typer.Exit(1) from error
 
-    existing = schedule.read_entries(current).get(marker_for(scope))
-    minute = existing.minute if existing and at is None else schedule.pick_minute()
-    new_times = [f"{hour:02d}:{minute:02d}" for hour in schedule.hours_for(start_hour)]
+        existing = schedule.read_entries(current).get(marker_for(scope))
+        minute = existing.minute if existing and at is None else schedule.pick_minute()
+        new_times = [f"{hour:02d}:{minute:02d}" for hour in schedule.hours_for(start_hour)]
 
-    if only_external:
-        entries = [external_entry(start_hour, minute)]
-        bench_existing = schedule.read_entries(current).get(schedule.BENCH_MARKER)
-        if bench_existing:
-            entries.append(
-                (bench_existing.marker, bench_existing.hours, bench_existing.minute, bench_existing.command)
-            )
-    else:
-        entries = wanted_entries(ctx, start_hour, minute)
+        try:
+            if only_external:
+                entries = [external_entry(start_hour, minute)]
+                bench_existing = schedule.read_entries(current).get(schedule.BENCH_MARKER)
+                if bench_existing:
+                    entries.append(
+                        (bench_existing.marker, bench_existing.hours, bench_existing.minute, bench_existing.command)
+                    )
+            else:
+                entries = wanted_entries(ctx, start_hour, minute, current=current)
+        except schedule.NoFmxBinaryError as error:
+            output.display_error(str(error))
+            raise typer.Exit(1) from error
 
-    if dry_run:
-        for marker, hours, entry_minute, command in entries:
-            output.print(schedule.render_entry(marker, hours, entry_minute, command), emoji_code="")
-        return
-
-    changing = existing is not None and set(existing.hours) != set(schedule.hours_for(start_hour))
-    if changing and not yes:
-        output.warning(
-            f"Renewal is already scheduled, {' and '.join(existing.times)}: "
-            f"Changing it to {' and '.join(new_times)} replaces that entry"
-        )
-        if not typer.confirm("Change it?", default=False):
-            blocks.aborted(output, "the existing schedule is untouched")
+        if dry_run:
+            for marker, hours, entry_minute, command in entries:
+                output.print(schedule.render_entry(marker, hours, entry_minute, command), emoji_code="")
             return
 
-    try:
-        schedule.write_crontab(schedule.apply_entries(current, entries))
-    except RuntimeError as error:
-        output.display_error(str(error))
-        raise typer.Exit(1) from error
+        changing = existing is not None and set(existing.hours) != set(schedule.hours_for(start_hour))
+        if changing and not yes:
+            output.warning(
+                f"Renewal is already scheduled, {' and '.join(existing.times)}: "
+                f"Changing it to {' and '.join(new_times)} replaces that entry"
+            )
+            choice = output.prompt_ask(
+                prompt="Change it?",
+                choices=["yes", "no"],
+                default="no",
+                required_flag="--yes or -y",
+            )
+            if choice != "yes":
+                blocks.aborted(output, "the existing schedule is untouched")
+                return
 
-    if only_external:
-        blocks.total(output, "scheduled", f"external domain renewal runs {' and '.join(new_times)}")
-    else:
-        blocks.total(output, "scheduled", f"renewal runs {' and '.join(new_times)}")
-        if len(entries) > 1:
-            blocks.row(output, "also", "external domains, on a second entry at the same times")
-    blocks.fact(output, "output", str(schedule.log_path()))
+        try:
+            schedule.write_crontab(schedule.apply_entries(current, entries))
+        except RuntimeError as error:
+            output.display_error(str(error))
+            raise typer.Exit(1) from error
+
+        if only_external:
+            blocks.total(output, "scheduled", f"external domain renewal runs {' and '.join(new_times)}")
+        else:
+            blocks.total(output, "scheduled", f"renewal runs {' and '.join(new_times)}")
+            if len(entries) > 1:
+                blocks.row(output, "also", "external domains, on a second entry at the same times")
+        blocks.fact(output, "output", str(schedule.log_path()))

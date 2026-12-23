@@ -69,7 +69,7 @@ class AcmeShCertificateService:
         # `[ssl.dns_providers]`. Without it that tier is unreachable at issuance and
         # renewal, which made `fm ssl dns-config cloudflare <bench>` a write-only command: the
         # credential landed on disk, `--show` displayed it, and nothing could ever use it. None for
-        # standalone (`fm ssl add --standalone`) certificates, which have no bench.
+        # external-domain (`fm ssl add external/DOMAIN`) certificates, which have no bench.
         self.bench_config = bench_config
 
         self.root_dir.mkdir(parents=True, exist_ok=True)

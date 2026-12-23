@@ -292,6 +292,83 @@ RESERVED_EXTERNAL_NAME = "external"
 """Refused as a bench name: `fmx ssl` reserves `external[/DOMAIN]` for domains with no bench."""
 
 
+def _external_domain_names() -> list[str]:
+    """Every domain registered under the `external` namespace, for `ssl` completion.
+
+    Reads `external_domains.toml` directly rather than going through a `ServicesManager`, the
+    same shortcut `_completable_domains` takes for a bench's own config: a completion runs with no
+    docker and no app context. Never creates the registry (`ExternalDomainConfigManager`'s own
+    guarantee) and never raises, for the same reason every completion in this module must not.
+    """
+    from frappe_manager import CLI_SERVICES_DIRECTORY
+    from frappe_manager.ssl_manager.external_domain_manager import ExternalDomainConfigManager
+
+    try:
+        manager = ExternalDomainConfigManager(CLI_SERVICES_DIRECTORY / "nginx-proxy" / "external_domains.toml")
+        return [d.domain for d in manager.list_domains()]
+    except Exception:
+        return []
+
+
+def ssl_domain_autocompletion_callback(incomplete: str = "") -> list[str]:
+    """Shell completion for `BENCH(/DOMAIN)|external` (`fmx ssl add`, `fmx ssl remove`).
+
+    Neither command accepts a bare `external` -- both need a domain -- so only `external/DOMAIN`
+    is offered, built from the registered external domains the same way a bench's served domains
+    are. `all` is never offered: both commands refuse it outright.
+    """
+    incomplete = incomplete or ""
+    bench, separator, domain_prefix = incomplete.partition(SEPARATOR)
+
+    if not separator:
+        return [name for name in [*_bench_names(), RESERVED_EXTERNAL_NAME] if name.startswith(incomplete)]
+
+    if bench == RESERVED_EXTERNAL_NAME:
+        return [
+            f"{RESERVED_EXTERNAL_NAME}{SEPARATOR}{d}" for d in _external_domain_names() if d.startswith(domain_prefix)
+        ]
+
+    return [f"{bench}{SEPARATOR}{d}" for d in _completable_domains(bench) if d.startswith(domain_prefix)]
+
+
+def ssl_domain_all_autocompletion_callback(incomplete: str = "") -> list[str]:
+    """Shell completion for `BENCH(/DOMAIN)|all|external(/DOMAIN)` (`fmx ssl renew`).
+
+    The one `ssl` command that fans out over every bench, so `all` is offered beside `external`
+    where `ssl_domain_autocompletion_callback` refuses it.
+    """
+    incomplete = incomplete or ""
+    bench, separator, domain_prefix = incomplete.partition(SEPARATOR)
+
+    if not separator:
+        return [
+            name
+            for name in [*_bench_names(), RESERVED_BENCH_NAME, RESERVED_EXTERNAL_NAME]
+            if name.startswith(incomplete)
+        ]
+
+    if bench == RESERVED_EXTERNAL_NAME:
+        return [
+            f"{RESERVED_EXTERNAL_NAME}{SEPARATOR}{d}" for d in _external_domain_names() if d.startswith(domain_prefix)
+        ]
+
+    return [f"{bench}{SEPARATOR}{d}" for d in _completable_domains(bench) if d.startswith(domain_prefix)]
+
+
+def ssl_bench_all_autocompletion_callback(incomplete: str = "") -> list[str]:
+    """Shell completion for `BENCH|all|external` (`fmx ssl list`).
+
+    `list` refuses a domain part on every form, so unlike the other two `ssl` completions nothing
+    is ever offered after a separator.
+    """
+    incomplete = incomplete or ""
+    return [
+        name
+        for name in [*_bench_names(), RESERVED_BENCH_NAME, RESERVED_EXTERNAL_NAME]
+        if name.startswith(incomplete)
+    ]
+
+
 def _did_you_mean(typed: str, known: Iterable[str], cutoff: float = 0.6) -> str | None:
     """The closest real name to `typed`, or None when nothing is close enough to be worth
     suggesting. 0.6 (difflib's own default) catches a transposition or a dropped letter
@@ -861,11 +938,26 @@ def create_command_sitename_callback(ctx: typer.Context, sitename: str):
     """
     address = _parse_or_refuse(ctx, sitename)
 
-    if address.bench in (RESERVED_BENCH_NAME, RESERVED_EXTERNAL_NAME):
-        # Checked before validate_sitename, which would turn it into `<name>.localhost`.
-        raise typer.BadParameter(
-            f"'{address.bench}' is reserved as an address fmx ssl uses, so it cannot be a bench name"
+    reserved = next(
+        (
+            name
+            for name in (RESERVED_BENCH_NAME, RESERVED_EXTERNAL_NAME)
+            if address.bench in (name, f"{name}.localhost")
+        ),
+        None,
+    )
+    if reserved is not None:
+        # Checked before validate_sitename, and matched in both the bare and dotted form: a bare
+        # 'all'/'external' is refused here, but letting 'all.localhost'/'external.localhost' through
+        # would only move the collision one step later -- resolve_known_name's bare-label
+        # convenience later matches a typed 'all'/'external' straight back to a bench created
+        # under the dotted form, the same hole this closes at creation time.
+        message = (
+            f"'{RESERVED_BENCH_NAME}' is reserved as an address meaning every bench, so it cannot be a bench name"
+            if reserved == RESERVED_BENCH_NAME
+            else f"'{RESERVED_EXTERNAL_NAME}' is reserved as the address for domains with no bench, so it cannot be a bench name"
         )
+        raise typer.BadParameter(message)
 
     if address.site is not None:
         _ = validate_sitename(address.bench)

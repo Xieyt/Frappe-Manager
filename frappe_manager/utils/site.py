@@ -211,8 +211,8 @@ def resolve_known_name(typed: str, known: Iterable[str]) -> str | None:
     from a hand-written config or old data, which is exactly when acting on the wrong one is least
     excusable.
 
-    Callers with no set to match against (`fm ssl --standalone` manages domains belonging to no
-    bench) must not call this: there is nothing to resolve, and appending `.localhost` to someone
+    Callers with no set to match against (`fm ssl add external/DOMAIN` manages domains belonging to
+    no bench) must not call this: there is nothing to resolve, and appending `.localhost` to someone
     else's domain would mangle it.
     """
     known = list(known)

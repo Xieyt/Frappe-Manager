@@ -36,10 +36,12 @@ This is the mistake an agent makes first. Most commands take **one address**, no
 | `BENCH/SITE` | one site on it |
 | `BENCH/all` | every site the bench serves |
 | `all` | every bench on the host |
+| `external` | (`fmx ssl add\|remove\|list\|renew` only) every domain with no bench behind it |
+| `external/DOMAIN` | (same commands) one external domain |
 
 A bench name is a name, not a domain. The bench `clientone` can serve `shop.example.com`; `fmx create clientone/shop.example.com` is how a bench gets a first site named differently from itself.
 
-`all` is an address value, never a flag. The exact grammar per command is in the catalogue under `concepts.addresses`.
+`all` is an address value, never a flag. The same is true of `external`, reserved by `fmx ssl add|remove|list|renew`. The exact grammar per command is in the catalogue under `concepts.addresses`.
 
 Before acting on a bench you did not create in this session, confirm what it serves:
 

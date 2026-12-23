@@ -19,6 +19,7 @@ from frappe_manager import (
     CLI_SERVICES_DIRECTORY,
     FM_IMAGE_PREFIX,
 )
+from frappe_manager.ssl_manager import renewal_schedule as schedule
 from frappe_manager.ssl_manager.trust_store_manager import TrustStoreEntry, TrustStoreManager
 from frappe_manager.utils.prune import dir_size, rollback_volume_timestamp
 
@@ -104,6 +105,9 @@ class TeardownPlan:
     networks_in_use: list[tuple[str, list[str]]] = field(default_factory=list)
     paths: list[PathEntry] = field(default_factory=list)
     trust: list[TrustStoreEntry] = field(default_factory=list)
+    # Human-readable descriptions, not markers: the plan is printed before anything else about
+    # the host's crontab is known, and a bare marker string means nothing to an operator reading it.
+    schedule: list[str] = field(default_factory=list)
 
     @property
     def total_size(self) -> int:
@@ -120,6 +124,7 @@ class TeardownPlan:
                 self.images,
                 self.paths,
                 self.trust,
+                self.schedule,
             )
         )
 
@@ -260,6 +265,17 @@ def plan_teardown(docker, scopes: set[Scope], *, keep_backups: bool, include_ima
             held = _images_held_by_foreign_containers(docker, candidates, set(plan.containers))
             plan.images = sorted(candidates - held.keys())
             plan.images_in_use = sorted(held.items())
+        # A deleted ~/frappe leaves a marked entry running twice a day against a path that no
+        # longer exists, appending to a log that no longer exists either -- the host tier is
+        # what owns removing it. No binary means no crontab to touch, not a reason to fail here.
+        try:
+            entries = schedule.read_entries()
+        except schedule.CrontabUnavailableError:
+            entries = {}
+        if schedule.BENCH_MARKER in entries:
+            plan.schedule.append(f"bench renewal ({' and '.join(entries[schedule.BENCH_MARKER].times)})")
+        if schedule.STANDALONE_MARKER in entries:
+            plan.schedule.append(f"external renewal ({' and '.join(entries[schedule.STANDALONE_MARKER].times)})")
 
     if Scope.trust in scopes:
         plan.trust = TrustStoreManager().find()

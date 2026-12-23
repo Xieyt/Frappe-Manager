@@ -159,6 +159,18 @@ def test_create_refuses_the_reserved_name():
     assert "'all' is reserved" in _said(result)
 
 
+@pytest.mark.parametrize("word", ["all", "external"])
+def test_create_refuses_the_legacy_dotted_form_of_a_reserved_name(word):
+    """`fm create all.localhost` used to slip through: the reserved-word check ran on the typed
+    address BEFORE `validate_sitename` would append `.localhost`, so only the bare word was caught.
+    The dotted form created a real bench that `resolve_known_name`'s bare-label convenience then
+    matched a bare `all`/`external` typed elsewhere straight back to -- the collision the
+    reservation exists to prevent, just reached one step later."""
+    result = runner.invoke(_app("create", create), [f"{word}.localhost"])
+    assert result.exit_code == 2
+    assert f"'{word}' is reserved" in _said(result)
+
+
 def test_create_without_a_context_still_refuses_a_missing_bench(tmp_path):
     """`fm create shop/a.localhost` BUILDS `shop` when it is absent, with `a.localhost` as its first
     site -- but the site has to ride on `ctx.obj` to reach the command, and `--help` short-circuits

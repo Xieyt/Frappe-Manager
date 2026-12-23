@@ -256,7 +256,7 @@ def _add_bench_certificate(
 
     allowed_domains = bench.bench_config.domains
     # The one address rule, applied where the served set is known. It cannot live in the parameter
-    # callback: `--standalone` manages domains belonging to no bench, and appending `.localhost`
+    # callback: `external/DOMAIN` manages domains belonging to no bench, and appending `.localhost`
     # to someone else's domain would mangle it. Nothing reaches here in that mode.
     resolved = resolve_known_name(domain, allowed_domains)
     if resolved is None:
@@ -292,7 +292,7 @@ def _add_bench_certificate(
             ssl_type=SUPPORTED_SSL_TYPES.dev,
         )
     elif custom:
-        # cname/dns_provider/challenge/test_ca/standalone incompatibilities are already refused in
+        # cname/dns_provider/challenge/test_ca incompatibilities are already refused in
         # add.py before this is reached; nothing left to guard here.
         cert = CustomCertificate(
             domain=domain,

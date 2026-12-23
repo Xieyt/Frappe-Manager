@@ -8,6 +8,18 @@ def get_output_handler(ctx: typer.Context) -> OutputHandler:
     return get_global_output_handler()
 
 
+def refuse_external_all(output: OutputHandler, *, accepts: str) -> None:
+    """Refuse `external/all`: parsed, `all` is the domain half there, a literal hostname -- not
+    the fan-out `all` means everywhere else (`BENCH/all`, bare `all`). An operator who typed it
+    almost certainly meant that fan-out, not a certificate for a host literally called `all`.
+
+    `accepts` names what the command actually takes instead, since add/remove/renew each accept a
+    different address set in external mode.
+    """
+    output.display_error(f"'external/all' is not accepted: 'all' would name a literal domain, not a fan-out. {accepts}")
+    raise typer.Exit(2)
+
+
 def split_ssl_address(address: str | None, domain: str | None = None) -> tuple[bool, str | None]:
     """Route the `external` namespace before any bench logic runs.
 

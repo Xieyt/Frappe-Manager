@@ -25,7 +25,9 @@ That prints the plan: which benches go down and for which steps, how much free s
 
 **If a step fails, keep [Recovering from a failed migration](/tasks/recover-a-failed-migration) open.** It is the walkthrough, and the first thing it tells you is not to clear the maintenance page.
 
-**Your own scripts may break.** Benches move from `~/frappe/sites` to `~/frappe/benches` with no symlink left behind, `FM_*` environment variables are now `FMX_*`, and `--json` output is wrapped so `jq '.[]'` becomes `jq '.result[]'`.
+**Your own scripts may break.** Coming from 0.x: benches move from `~/frappe/sites` to `~/frappe/benches` with no symlink left behind, `FM_*` environment variables are now `FMX_*`, and `--json` output is wrapped so `jq '.[]'` becomes `jq '.result[]'`.
+
+Coming from 1.0: external domains are named by address instead of by flag, so `fmx ssl add example.com --standalone` is now `fmx ssl add external/example.com`, and the same for `remove`, `list` and `renew`. There is no alias, and `--standalone` now fails as an unknown option. `external` is reserved as a bench name for the same reason `all` is.
 
 ## How to tell it worked [#how-to-tell-it-worked]
 
@@ -37,7 +39,7 @@ That prints the plan: which benches go down and for which steps, how much free s
 
 - Crossing more than one version (say, skipping a few releases)? Read [Migration history](/lookup/migration-history) first. It lists what each version actually changed, including at least one case where an old install silently lost data (TLS configuration written where nothing read it) until the next migration ran.
 - Running a dev build, installed with `--branch` or `--dev`? It is already ahead of the latest release on PyPI, so `fmx self upgrade` reports it up to date and leaves it alone. Re-run the install command instead to move it ([The install script](/lookup/installer)).
-- Coming from older than v0.19.0? `fmx migrate` only reaches back that far; it refuses and names the required path (v0.19.0, then v1.0.0).
+- Coming from older than v0.19.0? `fmx migrate` only reaches back that far; it refuses and names the required path (v0.19.0, then the version you are installing).
 - `fm_config.toml` already claims v1.0.0.dev0 or later, but the compose file still names the pre-rename `global-db` service? `fmx services migrate` runs anyway, after warning: "The ledger says vX.Y.Z, but the compose file still has 'global-db', not 'mariadb': migrating anyway to cut this install over." The stamp this rescues is one a 1.0 dev build wrote about itself, so an ordinary upgrade from 0.20 never sees that warning. The same check runs under `--dry-run`, so the plan prints instead of `already at vX.Y.Z`.
 
 ## While it's running [#while-its-running]
