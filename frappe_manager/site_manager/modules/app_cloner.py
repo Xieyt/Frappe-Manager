@@ -450,3 +450,11 @@ class AppCloner:
         if app.is_commit:
             self.logger.debug(f"Checking out commit {app.ref} for {app.name}")
             repo.git.checkout(app.ref)
+
+        # An app that vendors part of itself as a submodule builds nothing without it --
+        # frappe/helpdesk carries its whole frontend that way. A per-app build hook cannot stand
+        # in for this: the hooks run inside the container, where the app directory is no longer a
+        # git repository, and `git submodule update` there fails with "not a git repository".
+        if (clone_path / ".gitmodules").exists():
+            self.logger.debug(f"Initialising submodules for {app.name}")
+            repo.git.submodule("update", "--init", "--recursive", "--depth", "1")
