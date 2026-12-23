@@ -371,6 +371,18 @@
 "--standalone" = { class = "unit", test = "tests/unit/commands/test_ssl_all_selector_contract.py" }
 "--yes" = { class = "both", test = "tests/unit/commands/test_ssl_add_custom_guards.py", case = "scripts/e2e/matrix/cases/g_ssl.sh:G10" }
 
+["ssl schedule status"]
+"--fields" = { class = "unit", owner = "missing" }
+"--json" = { class = "unit", test = "tests/unit/commands/test_ssl_schedule_contract.py" }
+
+["ssl schedule enable"]
+"--at" = { class = "unit", test = "tests/unit/commands/test_ssl_schedule_contract.py" }
+"--dry-run" = { class = "unit", test = "tests/unit/ssl_manager/test_renewal_schedule.py" }
+"--yes" = { class = "unit", test = "tests/unit/ssl_manager/test_renewal_schedule.py" }
+
+["ssl schedule disable"]
+"--yes" = { class = "unit", test = "tests/unit/ssl_manager/test_renewal_schedule.py" }
+
 ["ssl renew"]
 "--fields" = { class = "unit", owner = "missing" }
 "--force" = { class = "e2e", case = "scripts/e2e/matrix/cases/g_ssl.sh:G8" }

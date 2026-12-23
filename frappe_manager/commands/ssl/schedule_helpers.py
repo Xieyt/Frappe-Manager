@@ -1,0 +1,129 @@
+"""Facts the three `fmx ssl schedule` verbs share: what is scheduled, and what is at risk."""
+
+from __future__ import annotations
+
+import sys
+
+import typer
+
+from frappe_manager.output_manager import blocks
+from frappe_manager.ssl_manager import renewal_schedule as schedule
+from frappe_manager.utils.callbacks import resolve_bench_targets
+
+from .bench_helpers import _bench_certificate_data
+from .external_helpers import _external_certificate_rows
+from .helpers import get_output_handler
+
+PANEL_SAFETY = "Safety"
+
+
+def renewable_rows(ctx: typer.Context) -> tuple[list[dict], list[dict]]:
+    """Certificates fmx can actually renew, split into bench rows and external rows.
+
+    Imported certificates and local development ones are left out: fmx never renews an imported
+    certificate, and a development one is good for 397 days, so warning about either would train
+    an operator to ignore the warning that matters.
+    """
+    output = get_output_handler(ctx)
+    services_manager = ctx.obj["services"]
+
+    bench_rows: list[dict] = []
+    for benchname in resolve_bench_targets("all"):
+        try:
+            rows = _bench_certificate_data(ctx, benchname)
+        # A bench fmx cannot read must not take the whole report down: `ssl list all` reports such
+        # a bench in place rather than failing.
+        except Exception:
+            output.warning(f"Could not read {benchname}'s certificates, so they are not counted here")
+            continue
+        bench_rows.extend(row for row in rows if _is_renewable(row))
+
+    try:
+        external_rows = [row for row in _external_certificate_rows(services_manager, output) if _is_renewable(row)]
+    except Exception:
+        external_rows = []
+
+    return bench_rows, external_rows
+
+
+def _is_renewable(row: dict) -> bool:
+    """Only Let's Encrypt certificates are renewable.
+
+    fmx never renews an imported certificate, and a development one is good for 397 days, so
+    counting either as at risk would train an operator to ignore the warning that matters.
+    """
+    return row.get("status") == "issued" and (row.get("certificate_type") or "") == "letsencrypt"
+
+
+def soonest_expiry(rows: list[dict]) -> int | None:
+    days = [row["days_until_expiry"] for row in rows if row.get("days_until_expiry") is not None]
+    return min(days) if days else None
+
+
+def wanted_entries(ctx: typer.Context, start_hour: int, minute: int) -> list[tuple[str, tuple[int, ...], int, str]]:
+    """The crontab entries this host should carry.
+
+    The standalone line is written only when the host actually has external-domain certificates:
+    a second entry renewing nothing is one more thing for an operator to wonder about.
+    """
+    binary = schedule.fmx_binary()
+    hours = schedule.hours_for(start_hour)
+    _, external_rows = renewable_rows(ctx)
+
+    entries = [(schedule.BENCH_MARKER, hours, minute, schedule.build_command(binary, standalone=False))]
+    if external_rows:
+        entries.append((schedule.STANDALONE_MARKER, hours, minute, schedule.build_command(binary, standalone=True)))
+    return entries
+
+
+def parse_at(value: str) -> int:
+    """`--at` accepts HH:MM but schedules on the hour.
+
+    The minute is fmx's to choose, and randomising it is what keeps a thousand hosts off Let's
+    Encrypt's door at the same second.
+    """
+    text = value.strip()
+    hour_part = text.split(":", 1)[0]
+    try:
+        hour = int(hour_part)
+    except ValueError as error:
+        raise typer.BadParameter(f"--at takes a time like 03:00, not {value!r}.") from error
+    if not 0 <= hour <= 23:
+        raise typer.BadParameter(f"--at takes an hour between 00 and 23, not {hour}.")
+    return hour
+
+
+def offer_schedule(ctx: typer.Context, *, yes: bool) -> None:
+    """After a real certificate is issued, say if nothing on this host will renew it.
+
+    This is the one moment the operator is thinking about the certificate, and 90 days later
+    nothing will remind them.
+    """
+    output = get_output_handler(ctx)
+    try:
+        if schedule.read_entries() or schedule.unmarked_fmx_lines():
+            return
+    except (schedule.CrontabUnavailableError, RuntimeError):
+        return
+
+    output.warning("Nothing on this host renews certificates; this one expires in 90 days")
+
+    # A non-interactive run must never hang on a prompt, and --yes means "do what I typed", which
+    # was `ssl add`, not `schedule enable`.
+    if yes or not sys.stdin.isatty():
+        blocks.hint(output, "fmx ssl schedule enable", "nothing renews it otherwise")
+        return
+
+    if not typer.confirm("Schedule daily renewal now?", default=False):
+        blocks.hint(output, "fmx ssl schedule enable", "when you want it scheduled")
+        return
+
+    minute = schedule.pick_minute()
+    entries = wanted_entries(ctx, schedule.DEFAULT_HOUR, minute)
+    try:
+        schedule.write_crontab(schedule.apply_entries(schedule.read_crontab(), entries))
+    except RuntimeError as error:
+        output.display_error(str(error))
+        return
+    times = [f"{hour:02d}:{minute:02d}" for hour in schedule.hours_for(schedule.DEFAULT_HOUR)]
+    blocks.total(output, "scheduled", f"renewal runs {' and '.join(times)}")

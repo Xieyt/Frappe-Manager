@@ -20,6 +20,7 @@ $ fmx ssl COMMAND [ARGS]...
 | [`fmx ssl acme-sh`](#fmx-ssl-acme-sh) | Run the bundled acme.sh directly, against fmx's certificate home |
 | [`fmx ssl dns-config`](#fmx-ssl-dns-config) | Store DNS provider credentials for DNS-01 challenges. |
 | [`fmx ssl ca`](#fmx-ssl-ca) | Inspect, install or remove fmx's dev CA in this host's trust stores. |
+| [`fmx ssl schedule`](#fmx-ssl-schedule) | Schedule, inspect or stop automatic certificate renewal on this host. |
 
 ## `fmx ssl renew` [#fmx-ssl-renew]
 
@@ -553,6 +554,133 @@ fmx ssl ca remove --dry-run
 <Option flag="--delete-ca" default="false">Also delete the CA key and certificate from disk.</Option>
 <Option flag="--json" default="false">Emit this command's result as JSON on clean stdout.</Option>
 <Option flag="--fields" placeholder="FIELD...">Keys to keep in the --json result, comma-separated or repeated, e.g. --fields name,status. Ignored without --json.</Option>
+</OptionList>
+
+## `fmx ssl schedule` [#fmx-ssl-schedule]
+
+Schedule, inspect or stop automatic certificate renewal on this host.
+
+### Usage [#usage_12]
+
+```console
+$ fmx ssl schedule COMMAND [ARGS]...
+```
+
+| Command | Description |
+|---|---|
+| [`fmx ssl schedule status`](#fmx-ssl-schedule-status) | Show whether certificate renewal is scheduled on this host |
+| [`fmx ssl schedule enable`](#fmx-ssl-schedule-enable) | Schedule automatic certificate renewal on this host |
+| [`fmx ssl schedule disable`](#fmx-ssl-schedule-disable) | Stop the scheduled certificate renewal on this host |
+
+### `fmx ssl schedule status` [#fmx-ssl-schedule-status]
+
+#### Usage [#usage_13]
+
+```console
+$ fmx ssl schedule status [OPTIONS]
+```
+
+Show whether certificate renewal is scheduled on this host
+
+Reads the crontab itself rather than fmx's own config, so an entry someone edited or deleted by hand is reported as it actually is.
+
+A schedule whose recorded binary no longer exists is reported as broken rather than enabled: that is the silent 3am failure this command exists to catch.
+
+#### Examples [#examples_9]
+
+##### Check whether anything renews certificates on this host [#check-whether-anything-renews-certificates-on-this-host]
+
+```bash
+fmx ssl schedule status
+```
+
+##### Read it from a script [#read-it-from-a-script]
+
+Reports state, the times it runs, the command it runs, and how many certificates are at risk.
+
+```bash
+fmx ssl schedule status --json
+```
+
+#### Options [#options_7]
+
+<OptionList>
+<Option flag="--json" default="false">Emit this command's result as JSON on clean stdout.</Option>
+<Option flag="--fields" placeholder="FIELD...">Keys to keep in the --json result, comma-separated or repeated, e.g. --fields name,status. Ignored without --json.</Option>
+</OptionList>
+
+### `fmx ssl schedule enable` [#fmx-ssl-schedule-enable]
+
+#### Usage [#usage_14]
+
+```console
+$ fmx ssl schedule enable [OPTIONS]
+```
+
+Schedule automatic certificate renewal on this host
+
+Writes one crontab entry that runs 'fmx ssl renew all' twice a day. A certificate that is not yet due is left alone, so the run costs nothing on the days nothing expires. A second entry covers external domains, and is written only when this host has any.
+
+fmx owns only the entries it marked as its own. A renewal line you wrote by hand is never rewritten or removed.
+
+#### Examples [#examples_10]
+
+##### Schedule renewal with fmx choosing the time [#schedule-renewal-with-fmx-choosing-the-time]
+
+Twice a day, twelve hours apart, at a random minute so a thousand fmx hosts do not reach Let's Encrypt together.
+
+```bash
+fmx ssl schedule enable
+```
+
+##### Pick the hour yourself [#pick-the-hour-yourself]
+
+Schedules 04:xx and 16:xx. The minute stays fmx's to choose.
+
+```bash
+fmx ssl schedule enable --at 04:00
+```
+
+##### See the crontab line without writing it [#see-the-crontab-line-without-writing-it]
+
+```bash
+fmx ssl schedule enable --dry-run
+```
+
+#### Options [#options_8]
+
+<OptionList>
+<Option flag="--at" placeholder="TEXT">Hour of the first daily run, written as HH:MM. fmx picks the minute.</Option>
+<Option flag="--dry-run" default="false">Print the crontab entry and write nothing.</Option>
+<Option flag="-y, --yes" default="false">Replace an existing schedule without asking.</Option>
+</OptionList>
+
+### `fmx ssl schedule disable` [#fmx-ssl-schedule-disable]
+
+#### Usage [#usage_15]
+
+```console
+$ fmx ssl schedule disable [OPTIONS]
+```
+
+Stop the scheduled certificate renewal on this host
+
+Removes the crontab entries fmx wrote and nothing else. A renewal line someone added by hand is named and left in place: fmx did not write it, so fmx does not remove it.
+
+Certificates keep working until they expire. Nothing renews them afterwards.
+
+#### Examples [#examples_11]
+
+##### Stop renewing certificates automatically [#stop-renewing-certificates-automatically]
+
+```bash
+fmx ssl schedule disable
+```
+
+#### Options [#options_9]
+
+<OptionList>
+<Option flag="-y, --yes" default="false">Remove the schedule without asking.</Option>
 </OptionList>
 
 ## See also [#see-also]

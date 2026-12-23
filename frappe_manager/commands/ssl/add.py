@@ -15,6 +15,7 @@ from frappe_manager.utils.process_lock import bench_lock_scope
 from .bench_helpers import _add_bench_certificate, _prompt_for_domain, _resolve_domains
 from .external_helpers import _add_external_certificate, _external_certificate_rows
 from .helpers import get_output_handler
+from .schedule_helpers import offer_schedule
 
 
 def _issuer(certificate_type: str, test_ca: bool) -> str:
@@ -407,6 +408,9 @@ def add_certificate(
                 skip_dns_check=skip_dns_check,
                 wait_for_dns=wait_for_dns,
             )
+
+    if not dev and not custom:
+        offer_schedule(ctx, yes=yes)
 
     output = get_output_handler(ctx)
     # json_result is this command's own --json flag; a plain run must never resolve the bench or
