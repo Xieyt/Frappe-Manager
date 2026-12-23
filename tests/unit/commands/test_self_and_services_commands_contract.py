@@ -1558,14 +1558,25 @@ def test_services_prune_protects_a_backup_session_a_live_rollback_marker_points_
 def test_services_prune_rejects_a_category_that_belongs_to_the_bench_tier():
     """`releases` is a bench-tier category: the host tier has no releases to sweep.
 
-    Declared as a closed set on the parameter, so the refusal lands at parse rather than after
-    the host checks have run, and names what IS allowed.
+    Declared as a closed set on the parameter, so the refusal names what IS allowed instead of
+    failing somewhere inside the sweep.
+
+    The host checks are stubbed rather than left to the machine. `app_callback` runs before any
+    subcommand parsing, so an unreachable daemon or an unpublished image tag aborts at exit 1
+    before the parser ever sees `--only`, and this test then reports the host's state instead of
+    the parameter's. It passed for months only because the images this checkout's version names
+    happened to be present.
     """
     from typer.testing import CliRunner
 
     from frappe_manager.commands import app
 
-    result = CliRunner().invoke(app, ["services", "prune", "--only", "releases"])
+    with (
+        patch("frappe_manager.commands.missing_stock_images", return_value=[]),
+        patch("frappe_manager.commands.ServicesManager", MagicMock(name="ServicesManager")),
+        patch("frappe_manager.commands.MigrationExecutor", MagicMock(name="MigrationExecutor")),
+    ):
+        result = CliRunner().invoke(app, ["services", "prune", "--only", "releases"])
 
     assert result.exit_code == 2
     assert "backups" in result.output and "containers" in result.output
