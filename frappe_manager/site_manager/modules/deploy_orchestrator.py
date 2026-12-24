@@ -221,7 +221,6 @@ class StaleRollbackDigestError(DeployError):
     exit_code = 2
 
 
-
 class DrainUnavailable(DeployError):
     """Raised when the drain command never ran inside the frappe container.
 
@@ -481,7 +480,6 @@ class DeployOrchestrator:
         # per run by `_deploy_impl`, so nothing leaks between two deploys on one object.
         self._record_as: str | None = None
 
-
     def _require_image_mode(self) -> None:
         if self.config.runtime != BenchRuntime.image:
             raise DeployError(
@@ -665,8 +663,7 @@ class DeployOrchestrator:
             reloaded = self._reload_frappe_web()
             if not self._wait_for_maintenance_state(enabled=True):
                 reload_blame = (
-                    " (the web process reload itself failed, so the config write never reached "
-                    "the running worker)"
+                    " (the web process reload itself failed, so the config write never reached the running worker)"
                     if not reloaded
                     else ""
                 )
@@ -709,7 +706,6 @@ class DeployOrchestrator:
                     f"{MAINTENANCE_POLL_RETRIES * MAINTENANCE_POLL_INTERVAL}s of clearing maintenance "
                     f"mode{reload_blame}; it may still be warming up."
                 )
-
 
     def maintenance_mode_already_on(self) -> bool:
         """Whether `maintenance_mode` was already on before THIS run's own `set_maintenance_mode(1)`
@@ -794,8 +790,7 @@ class DeployOrchestrator:
         """
         if self.config.environment_type == FMBenchEnvType.dev:
             command = (
-                f"supervisorctl -c {SUPERVISORD_CONF} restart "
-                f"{DEV_WEB_SUPERVISOR_GROUP}:{DEV_WEB_SUPERVISOR_PROGRAM}"
+                f"supervisorctl -c {SUPERVISORD_CONF} restart {DEV_WEB_SUPERVISOR_GROUP}:{DEV_WEB_SUPERVISOR_PROGRAM}"
             )
         else:
             command = f"supervisorctl -c {SUPERVISORD_CONF} signal HUP {PROD_WEB_SUPERVISOR_PROGRAM}"
@@ -825,9 +820,17 @@ class DeployOrchestrator:
         unconditional, not prod-only. Reads `self.site`, the one THIS call is toggling
         maintenance for, rather than `bench.primary_domain`: the two happen to be the same bench
         attribute today, but naming the actual site here keeps this probe honest if that ever
-        stops being true on a multi-site bench."""
+        stops being true on a multi-site bench.
+
+        Redirects are followed, and the code reported is the LAST one. A Frappe site whose root
+        redirects -- `/` to `/web` is the common one -- otherwise answers this probe with a 301
+        forever, which is neither the 503 that means maintenance nor the 200/404 that means
+        service, so the deploy's own gate times out and aborts a switch that was fine. Measured
+        on a real bench. `--max-redirs` bounds the chain, since a redirect loop here would spend
+        the probe's whole timeout; `-H` survives the hops because curl keeps request headers it
+        was given explicitly, which is what keeps the followed request on the same site."""
         command = (
-            f"curl -s --max-time 5 -H 'Host: {self.site}' "
+            f"curl -s -L --max-redirs 5 --max-time 5 -H 'Host: {self.site}' "
             "-w '\\nFM_MAINTENANCE_CODE:%{http_code}' http://localhost:80"
         )
         result = self._exec_frappe(command, exec_timeout=EXEC_PROBE_TIMEOUT_SECONDS)
@@ -841,8 +844,9 @@ class DeployOrchestrator:
         return "\n".join(body_lines), code
 
     def _wait_for_maintenance_state(self, enabled: bool) -> bool:
-        """Poll until the site's own answer matches `enabled`: a direct 503 (Frappe's own page is
-        the only thing that can answer this probe with one) when turning on -- the English
+        """Poll until the site's own answer matches `enabled`: a 503 at the end of the probe's
+        redirect chain (Frappe's own page is the only thing that can answer with one) when
+        turning on -- the English
         ``MAINTENANCE_PAGE_MARKER`` is an extra signal, not required, since a translated site never
         shows it -- and a plain 200/404 when turning off."""
         for i in range(MAINTENANCE_POLL_RETRIES):
@@ -934,7 +938,6 @@ class DeployOrchestrator:
             "built by fmx. Pass --nginx-image to name it explicitly."
         )
 
-
     def _health_check(self, retries: int | None = None, interval: int = 2) -> bool:
         retries = self._startup_retries(interval) if retries is None else retries
         self._last_health_answer = None
@@ -984,7 +987,6 @@ class DeployOrchestrator:
         self.output.effect("Started nginx")
         time.sleep(3)
         return True, None
-
 
     def _raw_compose(self, *args: str):
         """Run a raw ``docker compose`` subcommand against the bench compose.
@@ -1586,7 +1588,6 @@ class DeployOrchestrator:
         _cfm, dc, _svcs = info
         dc.compose.up(services=[], detach=True, pull="never", wait=True, stream=False)
 
-
     def _snapshot_compose(self) -> dict[Path, bytes]:
         snaps: dict[Path, bytes] = {}
         for p in (self.compose.compose_path, self.bench.workers.compose_path):
@@ -1958,7 +1959,9 @@ class DeployOrchestrator:
             all_statuses = self.bench.workers.docker_client.compose.get_all_services_status()
         except DockerException:
             return 0
-        return sum(1 for status in all_statuses if status.get("Name") in containers and status.get("State") == "running")
+        return sum(
+            1 for status in all_statuses if status.get("Name") in containers and status.get("State") == "running"
+        )
 
     def _queue_endpoint(self) -> str:
         """The redis the workers' queue lives on, fm's own container or an external one."""
@@ -2460,9 +2463,7 @@ class DeployOrchestrator:
         # Both tags are locals here and reached no surface: "Deployed X" never said what X
         # replaced, which is also where `fm switch --previous` would now land.
         if deployments.previous:
-            self.output.info(
-                f"Replaced {deployments.previous.app_image}; 'fmx switch --previous' now rolls back to it"
-            )
+            self.output.info(f"Replaced {deployments.previous.app_image}; 'fmx switch --previous' now rolls back to it")
 
     def _in_progress(self) -> InProgressDeploy | None:
         deployments = self.config.deployments
@@ -2816,7 +2817,6 @@ class DeployOrchestrator:
             f"drained. That is what an interrupted removal leaves behind; finish it with: {repairs}",
         )
 
-
     def _raise_maintenance_window(self, *, confirm_required: bool = True) -> None:
         """Turn Frappe's `maintenance_mode` on for THIS run and record that it did.
 
@@ -2965,7 +2965,9 @@ class DeployOrchestrator:
         # 0. Redis identity preflight: cheapest point to refuse in the whole pipeline, because
         # nothing below has mutated anything yet. See `_refuse_redis_identity_collision`.
         self._refuse_redis_identity_collision()
-        if (self.switch_config.migrate if migrate_override is None else migrate_override) and not self._frappe_running():
+        if (
+            self.switch_config.migrate if migrate_override is None else migrate_override
+        ) and not self._frappe_running():
             # The migrate one-shot starts nothing else, and `fmx stop` took down the bench's own redis it needs.
             raise DeployError(
                 f"{self.config.name} is stopped, and this switch migrates. Start it first "
