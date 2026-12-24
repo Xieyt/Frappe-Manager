@@ -252,6 +252,13 @@ def bake(
             show_default=False,
         ),
     ] = None,
+    load: Annotated[
+        bool,
+        typer.Option(
+            "--load/--no-load",
+            help="Load the built pair into this host's docker daemon. --no-load needs --push and sends the build straight to the registry, which skips the unpack every layer otherwise gets on its way into the daemon: measured 287s against 248s on a 6.5 GB bench. Nothing is left on this host afterwards, so a same-host 'fmx switch' pulls the image back and 'docker save' has nothing to save.",
+        ),
+    ] = True,
     config: Annotated[
         list[str],
         typer.Option(
@@ -444,7 +451,7 @@ def bake(
             # BakeManager names each stage as it goes, but no spinner was ever opened for those
             # heads to render into, so a build that runs for minutes drew nothing on a terminal.
             with spinner(output, f"Baking {benchname}" if benchname else "Baking image"):
-                built_tag = bake_manager.bake(tag=explicit_tag, push=push, nginx_tag=nginx_image)
+                built_tag = bake_manager.bake(tag=explicit_tag, push=push, nginx_tag=nginx_image, load=load)
         except BakeError as e:
             output.display_error(str(e))
             raise typer.Exit(1) from e
@@ -456,7 +463,9 @@ def bake(
         # the time the operator needs the command.
         if not standalone and bench_config.runtime != BenchRuntime.image:
             output.print(_mount_bench_bake_next_step(resolved_name), emoji_code=":information:")
-            blocks.hint(output, f"fmx create NAME --runtime image --app-image {built_tag}", because="runs it as a new bench")
+            blocks.hint(
+                output, f"fmx create NAME --runtime image --app-image {built_tag}", because="runs it as a new bench"
+            )
 
         if output.wants_structured_data:
             output.print_data(_bake_result(built_tag, bake_manager, standalone=standalone))

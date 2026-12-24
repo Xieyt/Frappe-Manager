@@ -59,7 +59,7 @@ def test_bake_on_a_short_name_locks_the_resolved_dot_localhost_name(monkeypatch,
 
     seen = {}
 
-    def fake_bake(self, tag=None, push=None, nginx_tag=None):
+    def fake_bake(self, tag=None, push=None, nginx_tag=None, load=True):
         # Runs while bake's own SHARED grip is held -- so the resolved name must refuse a
         # conflicting EXCLUSIVE grip, while the never-locked raw short name must not.
         raw_handle = acquire(bench_lock_path("shop"), exclusive=True)
@@ -86,7 +86,7 @@ def test_bake_on_a_short_name_refuses_while_restart_holds_the_resolved_name(monk
     app = cli(monkeypatch, tmp_path)
 
     baked = []
-    monkeypatch.setattr(BakeManager, "bake", lambda self, tag=None, push=None, nginx_tag=None: baked.append(1))
+    monkeypatch.setattr(BakeManager, "bake", lambda self, tag=None, push=None, nginx_tag=None, load=True: baked.append(1))
 
     # Simulates a concurrent `fmx restart shop.localhost` already holding the bench exclusively.
     handle = acquire(bench_lock_path("shop.localhost"), exclusive=True, holder="restart")

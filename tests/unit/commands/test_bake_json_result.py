@@ -38,7 +38,7 @@ def test_json_result_reports_the_image_and_companion_that_were_built(cli, monkey
     """`image`/`nginx_image` must be the exact references bake just produced, read off bake's own
     `nginx_tag`, never re-derived from the app tag's name."""
 
-    def fake_bake(self, tag=None, push=None, nginx_tag=None):
+    def fake_bake(self, tag=None, push=None, nginx_tag=None, load=True):
         built = tag or "local/x:20261202000000-abc123"
         self.nginx_tag = nginx_tag or self.default_nginx_image(built)
         self.pushed = bool(push)

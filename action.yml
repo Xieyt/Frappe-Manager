@@ -57,6 +57,10 @@ inputs:
     description: 'Push the baked image pair to the registry.'
     required: false
     default: 'false'
+  load:
+    description: 'Load the built pair into the runner docker daemon. Set false with push to build straight to the registry, which skips the unpack each layer otherwise gets on its way into the daemon. Nothing is left on the runner, so a step that runs docker save afterwards needs this true.'
+    required: false
+    default: 'true'
 
   registry-username:
     description: 'Registry username. When set with registry-password the action runs docker login, and the bake pushes with the ambient credentials.'
@@ -232,6 +236,7 @@ runs:
         CONFIG_FILES: ${{ inputs.config-files }}
         PLATFORM: ${{ inputs.platform }}
         PUSH: ${{ inputs.push }}
+        LOAD: ${{ inputs.load }}
       run: |
         set -euo pipefail
         # Explicit `if` rather than `[ -n "$X" ] && args+=(...)`: under `set -e` a failing
@@ -289,6 +294,10 @@ runs:
           args+=(--push)
         else
           args+=(--no-push)
+        fi
+
+        if [ "$LOAD" = "false" ]; then
+          args+=(--no-load)
         fi
 
         printf 'fmx'; printf ' %q' "${args[@]}"; printf '\n'

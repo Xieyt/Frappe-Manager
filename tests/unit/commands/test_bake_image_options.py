@@ -49,7 +49,7 @@ def baked(monkeypatch):
     """
     calls: dict = {}
 
-    def fake_bake(self, tag=None, push=None, nginx_tag=None):
+    def fake_bake(self, tag=None, push=None, nginx_tag=None, load=True):
         calls["bench_config"] = self.bench_config
         calls["tag"] = tag
         calls["push"] = push

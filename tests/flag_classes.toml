@@ -71,6 +71,7 @@
 "--nginx-image" = { class = "e2e", case = "scripts/e2e/matrix/cases/e_deploy.sh:E3" }
 "--node" = { class = "e2e", case = "scripts/e2e/matrix/cases/e_deploy.sh:E2" }
 "--push" = { class = "untestable", reason = "pushes the built image to a real container registry; needs registry push credentials not available on the e2e hosts" }
+"--load" = { class = "unit", test = "tests/unit/site_manager/test_bake_output_mode.py" }
 "--python" = { class = "e2e", case = "scripts/e2e/matrix/cases/e_deploy.sh:E2" }
 "--source" = { class = "e2e", case = "scripts/e2e/matrix/cases/e_deploy.sh:E8, scripts/e2e/matrix/cases/e_deploy.sh:E9" }
 
