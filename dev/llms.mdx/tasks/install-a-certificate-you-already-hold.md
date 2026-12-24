@@ -66,7 +66,7 @@ The import rewrites the bench's compose files on the spot. On a bench that is ru
 | Import refused, certificate does not cover the domain | SAN (checked first) or CN does not list the domain | Get a certificate issued for this exact name |
 | Import refused, certificate has already expired | Expired cert supplied | Get a current one from your issuer |
 | Import succeeds with a warning | Fewer than 30 days left on the certificate | fmx cannot renew it for you; plan the next import now |
-| `--custom` refused alongside another flag | `--custom` cannot combine with `--dev`, `--standalone`, `--test-ca`, `--cname`, `--dns-provider`, or an explicit `--challenge` | Drop the conflicting flag |
+| `--custom` refused alongside another flag | `--custom` cannot combine with `--dev`, `--test-ca`, `--cname`, `--dns-provider`, or an explicit `--challenge` | Drop the conflicting flag |
 
 `--custom` is bench mode only, like `--dev`, and the domain must already be configured on the bench.
 

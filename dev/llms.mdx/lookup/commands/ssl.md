@@ -17,22 +17,23 @@ $ fmx ssl COMMAND [ARGS]...
 | [`fmx ssl acme-sh`](#fmx-ssl-acme-sh) | Run the bundled acme.sh directly, against fmx's certificate home |
 | [`fmx ssl dns-config`](#fmx-ssl-dns-config) | Store DNS provider credentials for DNS-01 challenges. |
 | [`fmx ssl ca`](#fmx-ssl-ca) | Inspect, install or remove fmx's dev CA in this host's trust stores. |
+| [`fmx ssl schedule`](#fmx-ssl-schedule) | Schedule, inspect or stop automatic certificate renewal on this host. |
 
 ## `fmx ssl renew` [#fmx-ssl-renew]
 
 ### Usage [#usage_1]
 
 ```console
-$ fmx ssl renew BENCH(/DOMAIN)|all [OPTIONS]
+$ fmx ssl renew BENCH(/DOMAIN)|all|external [OPTIONS]
 ```
 
 Renew SSL certificates before they expire
 
-Renews every certificate of one bench by default, or a single one when the address names a domain. 'all' covers every bench, and --standalone switches to the external Docker project domains.
+Renews every certificate of one bench by default, or a single one when the address names a domain. 'all' covers every bench, and 'external' switches to the external Docker project domains.
 
 A certificate that is not yet due is reported and left alone, unless you pass --force.
 
-A failing bench does not stop the run: the failure is reported, the remaining benches still renew, and the command exits nonzero naming every bench that failed, which is what a scheduled run should check. 'all' with --standalone reports and exits the same way across the external domains.
+A failing bench does not stop the run: the failure is reported, the remaining benches still renew, and the command exits nonzero naming every bench that failed, which is what a scheduled run should check. 'external' reports and exits the same way across the external domains.
 
 ### Examples [#examples]
 
@@ -62,12 +63,18 @@ fmx ssl renew mybench/all
 fmx ssl renew all
 ```
 
-#### Renew an external domain [#renew-an-external-domain]
+#### Renew every external domain [#renew-every-external-domain]
 
-An external domain belongs to no bench, so it is named bare rather than as an address.
+A bare external domain belongs to no bench, so it is named through the reserved 'external' address instead of a bench.
 
 ```bash
-fmx ssl renew example.com --standalone
+fmx ssl renew external
+```
+
+#### Renew one external domain [#renew-one-external-domain]
+
+```bash
+fmx ssl renew external/example.com
 ```
 
 #### Renew one that is not due yet [#renew-one-that-is-not-due-yet]
@@ -79,18 +86,14 @@ fmx ssl renew mybench/example.com --force
 ### Arguments [#arguments]
 
 <ArgList>
-<Arg name="BENCH(/DOMAIN)|all">
-Bench, BENCH/DOMAIN for one hostname, 'BENCH/all' for every domain of that bench, or 'all' for every bench. A bare domain is for --standalone.
+<Arg name="BENCH(/DOMAIN)|all|external">
+Bench, BENCH/DOMAIN for one hostname, 'BENCH/all' for every domain of that bench, 'all' for every bench, or 'external(/DOMAIN)' for an external domain.
 </Arg>
 </ArgList>
 
 ### Options [#options]
 
 <OptionList>
-<Option flag="--standalone" default="false">
-Renew an external (non-bench) domain.
-</Option>
-
 <Option flag="--test-ca" default="false">
 Renew against Let's Encrypt's test CA (staging): real challenges and issuance, no production rate-limit cost; the live certificate and system stay untouched.
 </Option>
@@ -113,12 +116,12 @@ Keys to keep in the --json result, comma-separated or repeated, e.g. --fields na
 ### Usage [#usage_2]
 
 ```console
-$ fmx ssl list BENCH|all [OPTIONS]
+$ fmx ssl list BENCH|all|external [OPTIONS]
 ```
 
 List SSL certificates with their expiry and renewal status
 
-Lists one bench by default, including its domains that have no certificate yet. The bench argument is required: name one, or pass 'all' to list every bench and the external domains together. --standalone lists only the external Docker project domains.
+Lists one bench by default, including its domains that have no certificate yet. The bench argument is required: name one, or pass 'all' to list every bench and the external domains together. 'external' lists only the external Docker project domains.
 
 A DNS-01 certificate's card carries a "dns provider" fact naming the \[ssl.dns_providers] credential set it authenticates with, "default" for the unlabelled account, and "(missing)" when the label or the default account is not stored at either scope; every other domain's card omits that fact.
 
@@ -141,13 +144,13 @@ fmx ssl list all
 #### List the external domains [#list-the-external-domains]
 
 ```bash
-fmx ssl list --standalone
+fmx ssl list external
 ```
 
 ### Arguments [#arguments_1]
 
 <ArgList>
-<Arg name="BENCH|all">
+<Arg name="BENCH|all|external">
 Bench, or 'all' for every bench and the external domains together. Required: there is no default bench to fall back on. Naming a single domain is refused: this reports every certificate the bench holds.
 </Arg>
 </ArgList>
@@ -155,10 +158,6 @@ Bench, or 'all' for every bench and the external domains together. Required: the
 ### Options [#options_1]
 
 <OptionList>
-<Option flag="--standalone" default="false">
-List external (non-bench) domains instead of a bench.
-</Option>
-
 <Option flag="--json" default="false">
 Emit this command's result as JSON on clean stdout.
 </Option>
@@ -173,12 +172,12 @@ Keys to keep in the --json result, comma-separated or repeated, e.g. --fields na
 ### Usage [#usage_3]
 
 ```console
-$ fmx ssl add BENCH(/DOMAIN) [OPTIONS]
+$ fmx ssl add BENCH(/DOMAIN)|external [OPTIONS]
 ```
 
 Issue or import an SSL certificate for a domain and point nginx at it
 
-Bench mode takes a bench name and one of its configured domains (add new ones with fmx domain add BENCH DOMAIN). Naming just the bench offers its domains to pick from, but only with an interactive terminal attached; a script or a --json run must name BENCH/DOMAIN, or BENCH/all for every domain the bench serves. --standalone issues for an external Docker project instead.
+Bench mode takes a bench name and one of its configured domains (add new ones with fmx domain add BENCH DOMAIN). Naming just the bench offers its domains to pick from, but only with an interactive terminal attached; a script or a --json run must name BENCH/DOMAIN, or BENCH/all for every domain the bench serves. 'external/DOMAIN' issues for an external Docker project instead.
 
 --dev also installs fmx's dev CA into the host's trust stores, which needs sudo; that step can fail without failing the command, since the certificate is already issued by the time it runs, and fmx ssl ca install redoes just the trust-store step on its own.
 
@@ -217,7 +216,7 @@ fmx ssl add mybench/all
 #### Issue for an external Docker project [#issue-for-an-external-docker-project]
 
 ```bash
-fmx ssl add example.com --standalone
+fmx ssl add external/example.com
 ```
 
 #### Import an operator-issued certificate [#import-an-operator-issued-certificate]
@@ -248,8 +247,8 @@ fmx ssl add mybench/example.com --challenge dns01 --dns-provider acct-b
 ### Arguments [#arguments_2]
 
 <ArgList>
-<Arg name="BENCH(/DOMAIN)">
-Bench, or BENCH/DOMAIN to act on one hostname it serves. 'BENCH/all' means every domain of that bench; a bare domain is for --standalone.
+<Arg name="BENCH(/DOMAIN)|external">
+Bench, or BENCH/DOMAIN to act on one hostname it serves. 'BENCH/all' means every domain of that bench; 'external/DOMAIN' is for a domain with no bench.
 </Arg>
 </ArgList>
 
@@ -272,20 +271,16 @@ Label of the \[ssl.dns_providers] credential set that authenticates this domain,
 Rehearse against Let's Encrypt staging. Nothing is kept: no certificate, no nginx change.
 </Option>
 
-<Option flag="--standalone" default="false">
-For an external Docker project on the fm-frontend-network network.
-</Option>
-
 <Option flag="--dev" default="false">
 Issue from fmx's local CA, so no internet or public DNS is needed.
 </Option>
 
 <Option flag="--skip-dns-check" default="false">
-Skip the DNS pre-check. Standalone mode, or a bench dns01 issuance with --cname.
+Skip the DNS pre-check. An external/DOMAIN issuance, or a bench dns01 issuance with --cname.
 </Option>
 
 <Option flag="--wait-for-dns" default="false">
-Wait up to 5 min for the CNAME. Standalone mode, or a bench dns01 issuance with --cname.
+Wait up to 5 min for the CNAME. An external/DOMAIN issuance, or a bench dns01 issuance with --cname.
 </Option>
 
 <Option flag="--custom" default="false">
@@ -322,12 +317,12 @@ Keys to keep in the --json result, comma-separated or repeated, e.g. --fields na
 ### Usage [#usage_4]
 
 ```console
-$ fmx ssl remove BENCH(/DOMAIN) [OPTIONS]
+$ fmx ssl remove BENCH(/DOMAIN)|external [OPTIONS]
 ```
 
 Delete an SSL certificate and go back to serving the domain over plain HTTP
 
-Naming just the bench offers the domains it serves to pick from. Asks for confirmation unless you pass --yes. --standalone deletes an external Docker project's certificate and nginx config instead of a bench's.
+Naming just the bench offers the domains it serves to pick from. Asks for confirmation unless you pass --yes. 'external/DOMAIN' deletes an external Docker project's certificate and nginx config instead of a bench's.
 
 ### Examples [#examples_3]
 
@@ -356,14 +351,14 @@ fmx ssl remove mybench/all
 #### Delete an external domain's certificate [#delete-an-external-domains-certificate]
 
 ```bash
-fmx ssl remove example.com --standalone
+fmx ssl remove external/example.com
 ```
 
 ### Arguments [#arguments_3]
 
 <ArgList>
-<Arg name="BENCH(/DOMAIN)">
-Bench, or BENCH/DOMAIN to act on one hostname it serves. 'BENCH/all' means every domain of that bench; a bare domain is for --standalone.
+<Arg name="BENCH(/DOMAIN)|external">
+Bench, or BENCH/DOMAIN to act on one hostname it serves. 'BENCH/all' means every domain of that bench; 'external/DOMAIN' is for a domain with no bench.
 </Arg>
 </ArgList>
 
@@ -372,10 +367,6 @@ Bench, or BENCH/DOMAIN to act on one hostname it serves. 'BENCH/all' means every
 <OptionList>
 <Option flag="-y, --yes" default="false">
 Delete without asking for confirmation.
-</Option>
-
-<Option flag="--standalone" default="false">
-Target an external (non-bench) domain.
 </Option>
 </OptionList>
 
@@ -666,6 +657,194 @@ Emit this command's result as JSON on clean stdout.
 
 <Option flag="--fields" placeholder="FIELD...">
 Keys to keep in the --json result, comma-separated or repeated, e.g. --fields name,status. Ignored without --json.
+</Option>
+</OptionList>
+
+## `fmx ssl schedule` [#fmx-ssl-schedule]
+
+Schedule, inspect or stop automatic certificate renewal on this host.
+
+### Usage [#usage_12]
+
+```console
+$ fmx ssl schedule COMMAND [ARGS]...
+```
+
+| Command | Description |
+|---|---|
+| [`fmx ssl schedule status`](#fmx-ssl-schedule-status) | Show whether certificate renewal is scheduled on this host |
+| [`fmx ssl schedule enable`](#fmx-ssl-schedule-enable) | Schedule automatic certificate renewal on this host |
+| [`fmx ssl schedule disable`](#fmx-ssl-schedule-disable) | Stop the scheduled certificate renewal on this host |
+
+### `fmx ssl schedule status` [#fmx-ssl-schedule-status]
+
+#### Usage [#usage_13]
+
+```console
+$ fmx ssl schedule status (external) [OPTIONS]
+```
+
+Show whether certificate renewal is scheduled on this host
+
+Reads the crontab itself rather than fmx's own config, so an entry someone edited or deleted by hand is reported as it actually is. 'external' reports the external-domain entry alone.
+
+A schedule whose recorded binary no longer exists is reported as broken rather than enabled: that is the silent 3am failure this command exists to catch.
+
+#### Examples [#examples_9]
+
+##### Check whether anything renews certificates on this host [#check-whether-anything-renews-certificates-on-this-host]
+
+```bash
+fmx ssl schedule status
+```
+
+##### Check only the external-domain entry [#check-only-the-external-domain-entry]
+
+```bash
+fmx ssl schedule status external
+```
+
+##### Read it from a script [#read-it-from-a-script]
+
+Reports state, the times it runs, the command it runs, and how many certificates are at risk.
+
+```bash
+fmx ssl schedule status --json
+```
+
+#### Arguments [#arguments_5]
+
+<ArgList>
+<Arg name="(external)">
+Limit to the external-domain entry. Omit to report the bench entry.
+</Arg>
+</ArgList>
+
+#### Options [#options_7]
+
+<OptionList>
+<Option flag="--json" default="false">
+Emit this command's result as JSON on clean stdout.
+</Option>
+
+<Option flag="--fields" placeholder="FIELD...">
+Keys to keep in the --json result, comma-separated or repeated, e.g. --fields name,status. Ignored without --json.
+</Option>
+</OptionList>
+
+### `fmx ssl schedule enable` [#fmx-ssl-schedule-enable]
+
+#### Usage [#usage_14]
+
+```console
+$ fmx ssl schedule enable (external) [OPTIONS]
+```
+
+Schedule automatic certificate renewal on this host
+
+Writes one crontab entry that runs 'fmx ssl renew all' twice a day. A certificate that is not yet due is left alone, so the run costs nothing on the days nothing expires. A second entry covers external domains, and is written only when this host has any. 'external' writes or updates only that second entry, leaving the bench entry untouched.
+
+fmx owns only the entries it marked as its own. A renewal line you wrote by hand is never rewritten or removed.
+
+#### Examples [#examples_10]
+
+##### Schedule renewal with fmx choosing the time [#schedule-renewal-with-fmx-choosing-the-time]
+
+Twice a day, twelve hours apart, at a random minute so a thousand fmx hosts do not reach Let's Encrypt together.
+
+```bash
+fmx ssl schedule enable
+```
+
+##### Schedule only the external domains [#schedule-only-the-external-domains]
+
+Writes or updates just the external-domain entry, leaving the bench entry (if any) untouched.
+
+```bash
+fmx ssl schedule enable external
+```
+
+##### Pick the hour yourself [#pick-the-hour-yourself]
+
+Schedules 04:xx and 16:xx. The minute stays fmx's to choose.
+
+```bash
+fmx ssl schedule enable --at 04:00
+```
+
+##### See the crontab line without writing it [#see-the-crontab-line-without-writing-it]
+
+```bash
+fmx ssl schedule enable --dry-run
+```
+
+#### Arguments [#arguments_6]
+
+<ArgList>
+<Arg name="(external)">
+Limit to the external-domain entry. Omit for the bench entry (and the external one automatically, if this host has external certificates).
+</Arg>
+</ArgList>
+
+#### Options [#options_8]
+
+<OptionList>
+<Option flag="--at" placeholder="TEXT">
+Hour of the first daily run, written as HH:MM. fmx picks the minute.
+</Option>
+
+<Option flag="--dry-run" default="false">
+Print the crontab entry and write nothing.
+</Option>
+
+<Option flag="-y, --yes" default="false">
+Replace an existing schedule without asking.
+</Option>
+</OptionList>
+
+### `fmx ssl schedule disable` [#fmx-ssl-schedule-disable]
+
+#### Usage [#usage_15]
+
+```console
+$ fmx ssl schedule disable (external) [OPTIONS]
+```
+
+Stop the scheduled certificate renewal on this host
+
+Removes the crontab entries fmx wrote and nothing else. A renewal line someone added by hand is named and left in place: fmx did not write it, so fmx does not remove it. 'external' removes only the external-domain entry, leaving the bench entry untouched.
+
+Certificates keep working until they expire. Nothing renews them afterwards.
+
+#### Examples [#examples_11]
+
+##### Stop renewing certificates automatically [#stop-renewing-certificates-automatically]
+
+```bash
+fmx ssl schedule disable
+```
+
+##### Stop renewing only the external domains [#stop-renewing-only-the-external-domains]
+
+Removes just the external-domain entry, leaving the bench entry (if any) untouched.
+
+```bash
+fmx ssl schedule disable external
+```
+
+#### Arguments [#arguments_7]
+
+<ArgList>
+<Arg name="(external)">
+Limit to the external-domain entry. Omit to remove everything fmx scheduled.
+</Arg>
+</ArgList>
+
+#### Options [#options_9]
+
+<OptionList>
+<Option flag="-y, --yes" default="false">
+Remove the schedule without asking.
 </Option>
 </OptionList>
 

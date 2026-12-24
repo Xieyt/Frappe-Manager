@@ -10,7 +10,7 @@ A domain is a hostname a site answers to. A site's own name is its canonical dom
 
 Most commands take a bare bench name and need to know which site that means: the **primary site**. fmx reads Frappe's own `default_site` first, falls back to a site named after the bench, and finally to the bench's only site if it has just one. A bench with several sites and none matching any of those has no primary, and such a command needs the site named explicitly, because guessing wrong would act on the wrong database.
 
-`all` is a reserved address, not a flag: as the site half of an address it means every site the bench serves, and as a whole address on its own it means every bench fmx manages.
+`all` is a reserved address, not a flag: as the site half of an address it means every site the bench serves, and as a whole address on its own it means every bench fmx manages. `fmx ssl add|remove|list|renew` reserve `external` the same way, for domains with no bench behind them: `external` alone means every one of them, and `external/DOMAIN` means one.
 
 ## Two independent axes [#two-independent-axes]
 

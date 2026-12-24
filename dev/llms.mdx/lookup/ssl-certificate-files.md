@@ -15,8 +15,8 @@ Everything lives under the global nginx-proxy service directory.
 | `~/frappe/services/nginx-proxy/certs/<domain>.crt` | symlink nginx-proxy reads for the chain |
 | `~/frappe/services/nginx-proxy/certs/<domain>.key` | symlink nginx-proxy reads for the key |
 | `~/frappe/services/nginx-proxy/vhostd/<domain>` | HTTP to HTTPS redirect snippet |
-| `~/frappe/services/nginx-proxy/confd/<domain>.conf` | server block for a standalone domain |
-| `~/frappe/services/nginx-proxy/external_domains.toml` | registry of standalone domains |
+| `~/frappe/services/nginx-proxy/confd/<domain>.conf` | server block for an `external/<domain>` certificate |
+| `~/frappe/services/nginx-proxy/external_domains.toml` | registry of `external/<domain>` certificates |
 
 ## Credential security [#security-notes]
 

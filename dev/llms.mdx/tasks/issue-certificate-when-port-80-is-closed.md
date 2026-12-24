@@ -109,7 +109,7 @@ Before any ACME call, fmx checks the delegation chain itself: `_acme-challenge.e
 DNS validation failed: _acme-challenge.example.com does not CNAME to _acme-challenge.acme.example.net (it points to acme.example.net). Create that CNAME, or re-run with --skip-dns-check to let the CA try anyway.
 ```
 
-A correct chain prints nothing and the issuance follows at once. `--skip-dns-check` sends the CA in without the pre-check; `--wait-for-dns` polls a freshly created record for up to 5 minutes before giving up. Both work here exactly as in [standalone mode](/tasks/secure-a-domain-for-a-non-bench-container), and both still refuse on a bench issuance without `--cname`, where there is no delegation to check or wait for.
+A correct chain prints nothing and the issuance follows at once. `--skip-dns-check` sends the CA in without the pre-check; `--wait-for-dns` polls a freshly created record for up to 5 minutes before giving up. Both work here exactly as they do on an [external domain](/tasks/secure-a-domain-for-a-non-bench-container), and both still refuse on a bench issuance without `--cname`, where there is no delegation to check or wait for.
 
 ---
 

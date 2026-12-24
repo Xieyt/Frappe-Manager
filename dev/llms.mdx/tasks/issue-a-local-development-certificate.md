@@ -18,7 +18,7 @@ A `200` with no certificate warning means the host trust store picked up fmx's l
 ## Before you start [#before-you-start]
 
 - The domain is already configured on the bench: `fmx domain add mybench mybench.local` first if it is an alias.
-- `--dev` is bench mode only, and cannot be combined with `--standalone`.
+- `--dev` is bench mode only: an `external/` address cannot take it.
 - Adding `--dev` onto a domain that already holds a certificate of a different type is refused the same way every other mode is: remove it first with `fmx ssl remove BENCH/DOMAIN`.
 
 ## Renewing or replacing [#renewing-or-replacing]

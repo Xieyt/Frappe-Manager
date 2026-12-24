@@ -1,25 +1,21 @@
 # Keeping certificates renewed (/tasks/keep-certificates-renewed)
 
-Add one cron job and every certificate on the host renews itself before it expires:
+One command and every certificate on the host renews itself before it expires:
 
 ```bash
-crontab -e
+fmx ssl schedule enable
 ```
 
-```
-0 3 * * * fmx ssl renew all
-```
-
-Check it worked by running the same command by hand once:
+That writes a crontab entry running `fmx ssl renew all` twice a day, twelve hours apart, at a minute fmx picks. Check what it recorded:
 
 ```bash
-fmx ssl renew all
+fmx ssl schedule status
 ```
 
-A certificate with more than 30 days left prints that it was skipped; one that renewed prints its new expiry. `fmx ssl list mybench` shows the expiry date going forward from wherever a certificate stands.
+A certificate with more than 30 days left is skipped, so the run costs nothing on the days nothing is due. `fmx ssl list mybench` shows the expiry date going forward, and `fmx ssl schedule disable` removes the entry again.
 
-<Callout type="warn" title="Nothing renews without this">
-fmx installs no cron job, timer, or daemon. `fmx ssl renew` only runs when you run it, so set this up the same day you issue your first certificate.
+<Callout type="warn" title="Nothing renews until you do this">
+fmx schedules nothing on its own. A certificate issued today expires in ninety days unless something runs `fmx ssl renew`, so `fmx ssl add` offers to schedule renewal at the moment it issues one.
 </Callout>
 
 ## Before you start [#renewals]
@@ -39,15 +35,15 @@ If acme.sh has no record of a certificate (its account was reset, or its files w
 
 `--test-ca` rehearses a renewal against Let's Encrypt's staging CA the same way it does for `fmx ssl add`: nothing is kept, so check a suspected problem there before spending a real attempt. `FMX_LETSENCRYPT_STAGING` does the same for every issue and renew, without passing the flag each time.
 
-<Callout type="idea" title="Check the cron environment">
-Cron runs with a minimal `PATH`. Use the absolute path to `fmx` in the crontab entry, or set `PATH` at the top of the crontab, otherwise the job fails silently every night.
+<Callout type="idea" title="Why the entry names a full path">
+Cron runs with a minimal `PATH`, so a bare `fmx` fails silently every night. `fmx ssl schedule enable` writes the absolute path for you. If you upgrade fmx and the binary moves, `fmx ssl schedule status` reports `command missing` rather than `enabled`; run `enable` again to repoint it.
 </Callout>
 
-Running it daily is safe: certificates that are not due are skipped. Certificate lifetimes are also shrinking under the CA/Browser Forum schedule adopted in 2025 (200 days from March 2026, 100 from March 2027, 47 from March 2029), so manual renewal will stop being practical.
+Running it twice a day is safe: certificates that are not due are skipped. Two runs rather than one give a failed renewal roughly sixty attempts inside the 30-day window instead of thirty. Certificate lifetimes are also shrinking under the CA/Browser Forum schedule adopted in 2025 (200 days from March 2026, 100 from March 2027, 47 from March 2029), so manual renewal will stop being practical.
 
 `fmx ssl renew all` continues past a bench that fails, then exits nonzero naming every bench that failed: a cron alert should watch that exit code, not just the output. A certificate that renewed but could not be linked into nginx also counts as a failure there, because the old certificate is what visitors keep seeing until that is fixed by hand.
 
-acme.sh itself is installed with its own cron disabled (`--nocron`): left on, it would renew certificates outside fmx's bookkeeping, so nginx keeps serving a stale copy forever after. This cron job is the only renewal path, not a backstop for one acme.sh would otherwise run on its own.
+acme.sh itself is installed with its own cron disabled (`--nocron`): left on, it would renew certificates outside fmx's bookkeeping, so nginx keeps serving a stale copy forever after. The entry `fmx ssl schedule enable` writes is the only renewal path, not a backstop for one acme.sh would otherwise run on its own.
 
 ## Orphaned certificates [#orphaned-certificates]
 
@@ -61,11 +57,11 @@ Re-adding the same domain with `fmx domain add` puts that certificate straight b
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Cron ran but nothing renewed | `fmx` does not resolve in the cron environment | Use the absolute path to `fmx`, or set `PATH` at the top of the crontab; run the same command by hand to see the real error |
+| Cron ran but nothing renewed | `fmx` does not resolve in the cron environment | Run `fmx ssl schedule status`: it reports `command missing` when the recorded binary has moved. `fmx ssl schedule enable` rewrites the entry with the current path |
 | A renewal fails where issuance worked | acme.sh's own bookkeeping may be out of step | Inspect it directly: `fmx ssl acme-sh --info -d example.com` |
 | Cloudflare credentials were rotated | The renewal still used the old token | Re-save with `fmx ssl dns-config cloudflare --api-token NEW_TOKEN`, then `fmx ssl renew mybench --force` |
-| `fmx ssl list --standalone` shows `no_vhost` | The domain's nginx vhost went missing (container recreated, or the file was edited or deleted by hand) | `fmx ssl renew --standalone DOMAIN` restores it automatically before renewing; `fmx ssl renew --standalone all` does the same for every missing one in one pass |
-| `NET::ERR_CERT_DATE_INVALID` in the browser | Expired, because nothing renewed it | `fmx ssl renew mybench`, then fix the cron job |
+| `fmx ssl list external` shows `no_vhost` | The domain's nginx vhost went missing (container recreated, or the file was edited or deleted by hand) | `fmx ssl renew external/DOMAIN` restores it automatically before renewing; `fmx ssl renew external` does the same for every missing one in one pass |
+| `NET::ERR_CERT_DATE_INVALID` in the browser | Expired, because nothing renewed it | `fmx ssl renew mybench`, then `fmx ssl schedule enable` so it cannot happen again |
 
 `fmx ssl acme-sh` is an escape hatch straight into the bundled acme.sh, for inspection and recovery: fmx does not see what you change through it, and a bare `--renew ... --force` run there desyncs fmx's own bookkeeping. See [`fmx ssl acme-sh`](/lookup/commands/ssl#fmx-ssl-acme-sh).
 

@@ -30,7 +30,7 @@
 - [Issuing a certificate](https://Xieyt.github.io/Frappe-Manager/dev/tasks/issue-https-certificate/): Issue a Let's Encrypt certificate for a bench domain and serve it over HTTPS.
 - [Installing a certificate you already hold](https://Xieyt.github.io/Frappe-Manager/dev/tasks/install-a-certificate-you-already-hold/): Import a certificate and key you already have for a bench domain, no ACME challenge involved.
 - [Issuing a certificate when port 80 is closed](https://Xieyt.github.io/Frappe-Manager/dev/tasks/issue-certificate-when-port-80-is-closed/): Issue a certificate through a Cloudflare DNS-01 challenge instead of HTTP-01, and cover a wildcard domain.
-- [Keeping certificates renewed](https://Xieyt.github.io/Frappe-Manager/dev/tasks/keep-certificates-renewed/): Set up the cron job that renews every certificate on a host before it expires.
+- [Keeping certificates renewed](https://Xieyt.github.io/Frappe-Manager/dev/tasks/keep-certificates-renewed/): Schedule renewal so every certificate on a host renews itself before it expires.
 - [Securing a domain for a container that isn't a bench](https://Xieyt.github.io/Frappe-Manager/dev/tasks/secure-a-domain-for-a-non-bench-container/): Terminate TLS through fmx's own proxy for a Docker project that fmx did not create.
 - [Backing up and restoring site data](https://Xieyt.github.io/Frappe-Manager/dev/tasks/back-up-and-restore-site-data/): Dump a site's database and files with bench, and bring a dump back with bench restore.
 - [Moving a bench to another host](https://Xieyt.github.io/Frappe-Manager/dev/tasks/move-a-bench-to-another-host/): Move a bench's data to a new server: a backup, a copy, and a restore, the same as moving any Frappe site.

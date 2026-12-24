@@ -19,7 +19,7 @@ curl -I https://example.com
 A `200` over HTTPS means DNS, the proxy, the certificate and the bench all line up. `fmx ssl list` also shows configured domains with no certificate yet, which is the fastest way to spot an alias you forgot. `fmx ssl add mybench/all` secures every domain the bench serves in one pass.
 
 <Callout type="warn" title="Nothing renews on its own">
-fmx installs no cron job, timer or daemon, so a certificate issued today expires in ninety days unless something runs `fmx ssl renew`. Set the renewal up the same day you issue your first one: [Keeping certificates renewed](/tasks/keep-certificates-renewed#renewals) has the crontab entry and the `PATH` trap that makes a silent nightly failure.
+fmx schedules nothing on its own, so a certificate issued today expires in ninety days unless something runs `fmx ssl renew`. This command offers to schedule it for you once the certificate is issued; `fmx ssl schedule enable` does the same thing later. See [Keeping certificates renewed](/tasks/keep-certificates-renewed#renewals).
 </Callout>
 
 ## Before you start [#before-you-start]
@@ -121,7 +121,7 @@ Importing a certificate you already hold, and trusting a private CA for the benc
 </Card>
 
 <Card title="Securing a domain for a container that isn't a bench" href="/tasks/secure-a-domain-for-a-non-bench-container">
-Standalone mode: terminate TLS for an external Docker project through fmx's own proxy.
+Terminate TLS for an external Docker project through fmx's own proxy, addressed as `external/<domain>`.
 </Card>
 
 <Card title="Keeping certificates renewed" href="/tasks/keep-certificates-renewed">

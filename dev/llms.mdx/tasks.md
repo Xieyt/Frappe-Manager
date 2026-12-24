@@ -66,7 +66,7 @@ Issue a certificate through a Cloudflare DNS-01 challenge instead of HTTP-01, an
 </Card>
 
 <Card title="Keeping certificates renewed" href="/tasks/keep-certificates-renewed">
-Set up the cron job that renews every certificate on a host before it expires.
+Schedule renewal so every certificate on a host renews itself before it expires.
 </Card>
 
 <Card title="Securing a domain for a container that isn't a bench" href="/tasks/secure-a-domain-for-a-non-bench-container">
