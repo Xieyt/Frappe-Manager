@@ -138,6 +138,37 @@ def flatten_release_layout(bench, output, keep_release: bool) -> None:
     output.print(f"Removed {release.name}")
 
 
+def materialize_escaping_links(bench, output) -> None:
+    """Move in everything the bench reaches through a symlink pointing outside its own tree.
+
+    frappe-deployer keeps the data that must outlive a release in `workspace/deployment-data`
+    and symlinks it into the bench: the site's `public`, `private`, `logs` and `locks`,
+    `sites/common_site_config.json`, and the bench's `config` and `logs`. A mount bench binds
+    the whole workspace, so those links resolve; an image bench binds only sites, logs and
+    config, and every link reaching above them dangles INSIDE the container while still
+    resolving on the host. Measured on a real conversion: the site answered 500, uploads and
+    the common config were unreachable, and `bench clear-cache` died opening a log file.
+
+    The target is moved into the link's place rather than copied: same filesystem, instant,
+    and it leaves nothing behind for a later deploy to write into by mistake.
+    """
+    root = (bench.path / "workspace" / "frappe-bench").resolve()
+    moved = 0
+    for link in sorted(p for p in root.rglob("*") if p.is_symlink()):
+        try:
+            target = link.resolve(strict=True)
+        except OSError:
+            continue
+        if root in target.parents or target == root:
+            continue
+        link.unlink()
+        target.rename(link)
+        moved += 1
+        output.print(f"Moved in {link.relative_to(root)}, which pointed outside the bench")
+    if moved:
+        output.print(f"Materialised {moved} path(s) the image bench could not have reached")
+
+
 def _refusal(config, bench_name: str, disable_developer_mode: bool) -> str | None:
     """Why this bench cannot be converted, or None."""
     from frappe_manager.site_manager.bench_config import BenchRuntime
@@ -248,6 +279,7 @@ def main(argv: list[str] | None = None) -> int:
     # directory, and the recreate at the end is what re-resolves them.
     bench.docker_ops.stop()
     flatten_release_layout(bench, output, keep_release=args.keep_release)
+    materialize_escaping_links(bench, output)
 
     # A mount bench's sites/assets is a real directory of build output; an image bench needs
     # fmx's symlink to the assets baked OUTSIDE the sites bind. fmx refuses to replace a real
