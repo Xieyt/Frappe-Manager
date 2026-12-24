@@ -145,12 +145,17 @@ class FailingReloadExec(FakeExec):
         return super().__call__(command, user=user)
 
 
-def make_orch(tmp_path, environment_type=FMBenchEnvType.prod, common_config=None):
+def make_orch(tmp_path, environment_type=FMBenchEnvType.prod, common_config=None, site_config=None):
     bench_path = tmp_path / "bench"
     sites_dir = bench_path / "workspace" / "frappe-bench" / "sites"
     sites_dir.mkdir(parents=True, exist_ok=True)
     common_path = sites_dir / "common_site_config.json"
     common_path.write_text(json.dumps(common_config or {}))
+    # Frappe merges the common file UNDER this one, so this is where the window's two keys are
+    # written and read; a site carrying either of them shadows anything written bench-wide.
+    site_dir = sites_dir / SITE
+    site_dir.mkdir(parents=True, exist_ok=True)
+    (site_dir / "site_config.json").write_text(json.dumps(site_config or {}))
 
     def get_common():
         return json.loads(common_path.read_text())
@@ -203,15 +208,19 @@ def _no_real_sleep():
 
 class TestEnabling:
     def test_writes_maintenance_mode_and_zeroes_allow_reads(self, tmp_path):
-        orch, common_path = make_orch(tmp_path)
+        """Both keys land on the SITE, where Frappe reads them: written bench-wide, a site that
+        carries either key shadows them and keeps serving right through the window."""
+        orch, _ = make_orch(tmp_path)
         orch._exec_frappe = FakeExec([(MAINTENANCE_BODY, "503")])
 
         orch.set_maintenance_mode(1)
 
+        assert any(c.endswith(f"--site {SITE} set-config maintenance_mode 1") for c in orch._exec_frappe.calls)
         assert any(
-            c.endswith(f"--site {SITE} set-config -g maintenance_mode 1") for c in orch._exec_frappe.calls
+            c.endswith(f"--site {SITE} set-config {ALLOW_READS_DURING_MAINTENANCE_KEY} 0")
+            for c in orch._exec_frappe.calls
         )
-        assert json.loads(common_path.read_text())[ALLOW_READS_DURING_MAINTENANCE_KEY] == 0
+        assert not any("set-config -g maintenance_mode" in c for c in orch._exec_frappe.calls)
 
     def test_reloads_the_prod_web_process_with_a_graceful_hup(self, tmp_path):
         """The name must be one supervisord knows: the program exists, ungrouped, in the files fmx
@@ -273,9 +282,7 @@ class TestEnabling:
         with pytest.raises(DeployError, match="reload itself failed"):
             orch.set_maintenance_mode(1)
 
-        assert any(
-            "Could not reload the web process" in str(c.args) for c in orch.output.warning.call_args_list
-        )
+        assert any("Could not reload the web process" in str(c.args) for c in orch.output.warning.call_args_list)
 
     def test_probe_carries_the_site_host_header_in_prod(self, tmp_path):
         orch, _ = make_orch(tmp_path, environment_type=FMBenchEnvType.prod)
@@ -304,26 +311,32 @@ class TestDisabling:
     def test_restores_the_operators_own_prior_value(self, tmp_path):
         """An operator who already had `allow_reads_during_maintenance` set must get that exact
         value back, not fm's own 0 left behind."""
-        orch, common_path = make_orch(tmp_path, common_config={ALLOW_READS_DURING_MAINTENANCE_KEY: True})
+        orch, _ = make_orch(tmp_path, site_config={ALLOW_READS_DURING_MAINTENANCE_KEY: True})
         orch._exec_frappe = FakeExec([(MAINTENANCE_BODY, "503")])
         orch.set_maintenance_mode(1)
-        assert json.loads(common_path.read_text())[ALLOW_READS_DURING_MAINTENANCE_KEY] == 0
 
         orch._exec_frappe = FakeExec([("ok", "200")])
         orch.set_maintenance_mode(0)
 
-        assert json.loads(common_path.read_text())[ALLOW_READS_DURING_MAINTENANCE_KEY] is True
+        assert any(
+            c.endswith(f"--site {SITE} set-config {ALLOW_READS_DURING_MAINTENANCE_KEY} True")
+            for c in orch._exec_frappe.calls
+        )
 
-    def test_removes_the_key_this_switch_added(self, tmp_path):
-        orch, common_path = make_orch(tmp_path, common_config={})
+    def test_removes_the_keys_this_switch_added(self, tmp_path):
+        """Both come out, rather than being set to 0: a key left behind at all shadows every
+        later bench-wide write of it, which is the trap the window itself fell into."""
+        orch, _ = make_orch(tmp_path, site_config={})
+        site_path = orch._site_config_path()
         orch._exec_frappe = FakeExec([(MAINTENANCE_BODY, "503")])
         orch.set_maintenance_mode(1)
-        assert ALLOW_READS_DURING_MAINTENANCE_KEY in json.loads(common_path.read_text())
 
         orch._exec_frappe = FakeExec([("ok", "200")])
         orch.set_maintenance_mode(0)
 
-        assert ALLOW_READS_DURING_MAINTENANCE_KEY not in json.loads(common_path.read_text())
+        left = json.loads(site_path.read_text())
+        assert "maintenance_mode" not in left
+        assert ALLOW_READS_DURING_MAINTENANCE_KEY not in left
 
     def test_leaves_an_operators_pre_existing_maintenance_alone(self, tmp_path):
         """`set_maintenance_mode(0)` with no matching `(1)` in this instance's lifetime -- an
@@ -412,15 +425,16 @@ class TestParkRecordedRestore:
         writes from the first (killed) attempt. The retry must not re-read those as if they were
         the operator's, or finishing after it would leave fm's own values behind instead of the
         operator's."""
-        orch, common_path = make_orch(tmp_path, common_config={ALLOW_READS_DURING_MAINTENANCE_KEY: True})
+        orch, _ = make_orch(tmp_path, site_config={ALLOW_READS_DURING_MAINTENANCE_KEY: True})
         orch.config.deployments = SimpleNamespace(in_progress=_park())
         orch._exec_frappe = FakeExec([(MAINTENANCE_BODY, "503")])
         orch.set_maintenance_mode(1)  # first attempt, "killed" right after
 
         # Retry: a fresh orchestrator carrying the recorded park forward, same as `_begin_in_progress`
-        # does for a finish/go-back -- calls set_maintenance_mode(1) AGAIN.
+        # does for a finish/go-back -- calls set_maintenance_mode(1) AGAIN. The site config it reads
+        # now holds fm's own writes from the killed attempt, which is exactly what it must not trust.
         carried = InProgressDeploy(**orch._in_progress().model_dump())
-        orch2, _ = make_orch(tmp_path, common_config=json.loads(common_path.read_text()))
+        orch2, _ = make_orch(tmp_path, site_config={ALLOW_READS_DURING_MAINTENANCE_KEY: 0, "maintenance_mode": 1})
         orch2.config.deployments = SimpleNamespace(in_progress=carried)
         orch2._exec_frappe = FakeExec([(MAINTENANCE_BODY, "503")])
 
@@ -431,7 +445,10 @@ class TestParkRecordedRestore:
         orch2._exec_frappe = FakeExec([("ok", "200")])
         orch2.set_maintenance_mode(0)  # this retry succeeds and clears
 
-        assert json.loads(common_path.read_text())[ALLOW_READS_DURING_MAINTENANCE_KEY] is True
+        assert any(
+            c.endswith(f"--site {SITE} set-config {ALLOW_READS_DURING_MAINTENANCE_KEY} True")
+            for c in orch2._exec_frappe.calls
+        )
 
 
 class TestParkCouplesScheduler:

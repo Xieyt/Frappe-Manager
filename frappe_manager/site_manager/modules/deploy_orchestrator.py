@@ -646,7 +646,7 @@ class DeployOrchestrator:
                 self._allow_reads_prior = ip.allow_reads_prior if ip.allow_reads_prior_present else _UNSET
                 self._allow_reads_touched = True
             else:
-                prior = self.bench.get_common_bench_config().get(ALLOW_READS_DURING_MAINTENANCE_KEY, _UNSET)
+                prior = self._site_config().get(ALLOW_READS_DURING_MAINTENANCE_KEY, _UNSET)
                 self._allow_reads_prior = prior
                 self._allow_reads_touched = True
                 if ip is not None:
@@ -656,8 +656,15 @@ class DeployOrchestrator:
                     ip.allow_reads_prior_present = prior is not _UNSET
                     ip.allow_reads_prior = None if prior is _UNSET else prior
                     self._save_in_progress()
-            self._exec_frappe(f"{BENCH_BIN} --site {self.site} set-config -g maintenance_mode {value}")
-            self.bench.set_common_bench_config({ALLOW_READS_DURING_MAINTENANCE_KEY: 0})
+            # Both keys go in the SITE's own config, which is where Frappe reads them: its
+            # `frappe.local.conf` merges common_site_config.json UNDER site_config.json, so a
+            # site carrying either key at all shadows anything written bench-wide. Measured on a
+            # real bench: written bench-wide the site kept answering 200 through an active
+            # window, which is the deploy believing the site is parked while it still takes
+            # writes; written here it answered 503 at once. Writing per site is also the honest
+            # scope -- a bench serving three sites used to park all three to deploy one.
+            self._exec_frappe(f"{BENCH_BIN} --site {self.site} set-config maintenance_mode {value}")
+            self._exec_frappe(f"{BENCH_BIN} --site {self.site} set-config {ALLOW_READS_DURING_MAINTENANCE_KEY} 0")
             if ip is not None:
                 self.set_scheduler_paused(1)
             reloaded = self._reload_frappe_web()
@@ -688,12 +695,18 @@ class DeployOrchestrator:
                 restore_maintenance = not ip.maintenance_mode_already_on
                 restore_scheduler = not ip.pause_scheduler_already_on
             if restore_maintenance:
-                self._exec_frappe(f"{BENCH_BIN} --site {self.site} set-config -g maintenance_mode {value}")
+                # Removed rather than set to 0: a leftover `maintenance_mode: 0` here would
+                # shadow every later bench-wide write of that key, which is the trap this whole
+                # pair of methods just stopped falling into.
+                self._remove_site_config_key("maintenance_mode")
             if self._allow_reads_touched:
                 if self._allow_reads_prior is _UNSET:
-                    self._remove_common_config_key(ALLOW_READS_DURING_MAINTENANCE_KEY)
+                    self._remove_site_config_key(ALLOW_READS_DURING_MAINTENANCE_KEY)
                 else:
-                    self.bench.set_common_bench_config({ALLOW_READS_DURING_MAINTENANCE_KEY: self._allow_reads_prior})
+                    self._exec_frappe(
+                        f"{BENCH_BIN} --site {self.site} set-config "
+                        f"{ALLOW_READS_DURING_MAINTENANCE_KEY} {self._allow_reads_prior}"
+                    )
                 self._allow_reads_touched = False
                 self._allow_reads_prior = _UNSET
             if ip is not None and restore_scheduler:
@@ -710,9 +723,13 @@ class DeployOrchestrator:
     def maintenance_mode_already_on(self) -> bool:
         """Whether `maintenance_mode` was already on before THIS run's own `set_maintenance_mode(1)`
         -- an operator's own flag, or an earlier leftover. Read off the same cached
-        common_site_config.json `set_maintenance_mode` already reads for the allow-reads companion
-        key, so `frappe_maintenance_mode` can tell whether clearing it at the end is this run's to do.
+        site config the toggle now writes, falling back to the bench-wide file, which is the
+        order Frappe itself resolves the key in -- so an operator's own flag is seen wherever
+        they set it, and clearing at the end stays this run's to do only when this run set it.
         """
+        site_value = self._site_config().get("maintenance_mode", _UNSET)
+        if site_value is not _UNSET:
+            return bool(site_value)
         return bool(self.bench.get_common_bench_config().get("maintenance_mode"))
 
     def scheduler_paused_already_on(self) -> bool:
@@ -860,6 +877,34 @@ class DeployOrchestrator:
                 self.logger.debug(f"maintenance poll attempt {i + 1}: {e}")
             time.sleep(MAINTENANCE_POLL_INTERVAL)
         return False
+
+    def _site_config_path(self) -> Path:
+        return host_bench_dir(self.bench_path) / "sites" / self.site / "site_config.json"
+
+    def _site_config(self) -> dict:
+        """This site's own config, or an empty dict when it cannot be read.
+
+        Degrades rather than raises: every caller is deciding what to restore later, and a
+        deploy that dies here would leave the site parked with nothing recorded to unpark it.
+        """
+        try:
+            return json.loads(self._site_config_path().read_text())
+        except Exception as e:
+            self.output.warning(f"Could not read site_config.json for {self.site} ({e}); treating it as empty.")
+            return {}
+
+    def _remove_site_config_key(self, key: str) -> None:
+        """Delete `key` from this site's own config. `bench set-config` has no unset, and
+        writing 0 is not the same thing: a key present at all shadows the bench-wide file."""
+        path = self._site_config_path()
+        try:
+            data = json.loads(path.read_text())
+        except Exception as e:
+            self.output.warning(f"Could not read site_config.json for {self.site} to drop '{key}' ({e}).")
+            return
+        if key in data:
+            del data[key]
+            path.write_text(json.dumps(data, indent=1))
 
     def _remove_common_config_key(self, key: str) -> None:
         """Delete `key` from `common_site_config.json` outright. `bench set-config` has no
