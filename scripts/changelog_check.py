@@ -80,6 +80,7 @@ COVERED = {
     "450ce22d",  # migrate: stamp bench state even when the release ships no migration
     "c3f9547f",  # docker: chromium runtime libraries for the chrome PDF generator
     "cabad977",  # deps: require typer-examples 1.1.2 and declare rich
+    "17609dd1",  # bake: the submodule clone, covered by the bake entry written right after it; already pushed
     "12e4ffaf",  # deps: resolve typer-examples from PyPI
     "1d42f4df",  # deps: Node.js patched for CVE-2026-111497
     "c3a06827",  # info: keep markup out of the JSON payload
