@@ -101,6 +101,10 @@ Image the runtime Dockerfile builds FROM. Defaults to \[build].base_image, else 
 Push the baked image to the registry after building. Defaults to \[build].push, which is off unless set. A bake that does not push still loads the image into the local daemon.
 </Option>
 
+<Option flag="--load/--no-load" default="true">
+Load the built pair into this host's docker daemon. --no-load needs --push and sends the build straight to the registry, which skips the unpack every layer otherwise gets on its way into the daemon: measured 287s against 248s on a 6.5 GB bench. Nothing is left on this host afterwards, so a same-host 'fmx switch' pulls the image back and 'docker save' has nothing to save.
+</Option>
+
 <Option flag="--config" placeholder="PATH">
 TOML overlay, either a file path or inline TOML. With a bench it is merged into bench_config.toml and stays there; standalone it supplies the whole config. Repeatable; later --config wins.
 </Option>
