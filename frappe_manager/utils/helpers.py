@@ -95,6 +95,7 @@ def redact_credentials_in_text(text: str) -> str:
     """
     return _URL_CREDENTIAL_RE.sub(lambda m: m.group("scheme"), text)
 
+
 def redact_argv(argv: list[str]) -> str:
     """The command line as typed, with secret option VALUES replaced.
 
@@ -126,8 +127,15 @@ _SECRET_FLAG_IN_TEXT_RE = re.compile(
 # choice -- it keeps the value off the container's process listing -- but fm builds the prefix
 # inside a command STRING it then logs, so the flag-name scan below walks straight past
 # `MYSQL_PWD=<value>`. Measured: 16 copies of an external server's admin password in fm.log from
-# one `fm create` against it.
-_SECRET_ENV_IN_TEXT_RE = re.compile(r"(?<!\S)(?P<name>MYSQL_PWD|PGPASSWORD|MARIADB_PWD)=(?P<value>'[^']*'|\"[^\"]*\"|\S+)")
+# one `fm create` against it. The second alternative is every other name that reads like a
+# credential, which is how `docker run --env GITHUB_TOKEN=<value>` reached a CI log, where a
+# printed token outlives the run that printed it.
+_SECRET_ENV_IN_TEXT_RE = re.compile(
+    r"(?<!\S)(?P<name>MYSQL_PWD|PGPASSWORD|MARIADB_PWD"
+    r"|[A-Za-z0-9_]*(?:TOKEN|PASSWORD|PASSWD|SECRET|API_KEY|LICENSE_KEY|ENCRYPTION_KEY)[A-Za-z0-9_]*)"
+    r"=(?P<value>'[^']*'|\"[^\"]*\"|\S+)",
+    re.IGNORECASE,
+)
 
 
 def redact_command_line(argv: list[str]) -> str:
@@ -143,6 +151,7 @@ def redact_command_line(argv: list[str]) -> str:
         redact_argv(argv),
     )
     return _SECRET_ENV_IN_TEXT_RE.sub(lambda m: f"{m.group('name')}=***", redacted)
+
 
 def remove_zombie_subprocess_process(process):
     """
@@ -168,7 +177,6 @@ def remove_zombie_subprocess_process(process):
                 logger.cleanup(f"{pid} Process not found")
             except psutil.AccessDenied:
                 logger.cleanup(f"{pid} Permission denied")
-
 
 
 def get_current_fm_version():
@@ -228,7 +236,6 @@ def fm_image(component: str) -> str:
     from frappe_manager import FM_IMAGE_PREFIX
 
     return f"{FM_IMAGE_PREFIX}-{component}:{get_docker_image_tag()}"
-
 
 
 def represent_null_empty(string_null):
