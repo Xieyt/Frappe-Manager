@@ -34,11 +34,31 @@ case_G12() {
     if [[ -n "$cmd" ]]; then
         # cron runs each entry through a shell, with almost nothing in its environment -- a bare
         # 'fmx' on PATH is exactly the failure fmx_binary() (renewal_schedule.py) writes an
-        # absolute path to avoid. eval, not a direct exec: $cmd carries real shell syntax
+        # absolute path to avoid, and a PATH too narrow to reach `docker` is the one
+        # cron_path() avoids. eval, not a direct exec: $cmd carries real shell syntax
         # ('>> log 2>&1'), the same way the written line does.
-        eval "env -i $cmd"
-        rc=$?
-        [[ $rc -eq 0 ]] || fail "the scheduled command exited $rc under cron's empty environment: $cmd"
+        #
+        # What this asserts is that the line LAUNCHES, not that every renewal succeeds: on a host
+        # carrying a bench whose certificate genuinely cannot be renewed, `ssl renew all` exits 1
+        # by design, and that is the status a scheduled run is meant to report. 126/127 and a
+        # "not found" in the log are the failures that mean cron's environment broke the command.
+        # The line redirects into fm.log, so its own stdout is empty: what the run said is the
+        # tail the redirect appended.
+        local log_file before_lines cron_out
+        log_file="$(sed -E 's/.*>> *([^ ]+).*/\1/' <<<"$cmd")"
+        before_lines=0
+        if [[ -f "$log_file" ]]; then before_lines="$(wc -l <"$log_file")"; fi
+        rc=0
+        eval "env -i $cmd" >/dev/null 2>&1 || rc=$?
+        cron_out=""
+        if [[ -f "$log_file" ]]; then cron_out="$(tail -n +$((before_lines + 1)) "$log_file")"; fi
+
+        if [[ $rc -eq 126 || $rc -eq 127 ]]; then
+            fail "the scheduled command could not be executed at all (exit $rc): $cmd"
+        fi
+        if grep -qiE "command not found|No such file or directory" <<<"$cron_out"; then
+            fail "cron's environment left the scheduled command unable to find a binary: $(grep -iE "command not found|No such file or directory" <<<"$cron_out" | head -1)"
+        fi
     fi
 
     # Same minute kept from the existing entry (enable.py), same hours: a second run must leave
