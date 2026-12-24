@@ -21,10 +21,18 @@ HELP_PAGES = [
 ]
 
 
+# fmx derives its image tag from __version__, and no image is published for a dev version: the
+# callback's prefetch then aborts the run before typer ever parses the argv under test, which is
+# the same masking the PATH note below describes. Any published tag does; this one is pinned
+# rather than derived so the test does not go red the moment a release is cut and the dev version
+# moves on. The job pulls the stock images regardless, so this adds the two fmx images only.
+PUBLISHED_IMAGE_TAG = "v1.0.0"
+
+
 def _run(argv: list[str]) -> str:
     # The real environment, minus a fixed width: a stripped PATH loses docker, and the preflight
     # then fails before the argument it is being asked about is ever parsed.
-    env = {**os.environ, "COLUMNS": "100"}
+    env = {**os.environ, "COLUMNS": "100", "FMX_DOCKER_IMAGE_TAG": PUBLISHED_IMAGE_TAG}
     done = subprocess.run(  # noqa: S603
         [str(FMX), *argv],
         capture_output=True,
