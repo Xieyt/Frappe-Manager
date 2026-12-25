@@ -54,7 +54,7 @@ def test_the_pin_stays_inside_the_range_frappe_declares():
     assert (major, minor) <= (11, 8)
 
 
-def test_engine_flags_are_exactly_the_three_that_are_needed():
+def test_engine_flags_are_exactly_the_four_that_are_needed():
     # Asserted as an exact list, not a subset: --skip-innodb-read-only-compressed was
     # only needed on MariaDB 10.6.1-10.6.5, where innodb_read_only_compressed
     # defaulted to ON and frappe's COMPRESSED core tables became read-only. The engine
@@ -64,6 +64,7 @@ def test_engine_flags_are_exactly_the_three_that_are_needed():
         "--character-set-server=utf8mb4",
         "--collation-server=utf8mb4_unicode_ci",
         "--skip-character-set-client-handshake",
+        "--loose-innodb-snapshot-isolation=0",
     ]
     for template in _SERVICES_TEMPLATES:
         compose = load_yaml(template.read_text())

@@ -224,6 +224,7 @@
 "--admin-pass" = { class = "e2e", case = "scripts/e2e/matrix/cases/a_install.sh:J2" }
 "--drain" = { class = "unit", test = "tests/unit/commands/test_reset_confirmation.py" }
 "--db-site" = { class = "both", test = "tests/unit/commands/test_reset_confirmation.py", case = "scripts/e2e/matrix/cases/a_install.sh:J7, scripts/e2e/matrix/cases/a_install.sh:J8" }
+"--rewrite-site-name" = { class = "unit", test = "tests/unit/site_manager/test_site_seed_rewrite.py" }
 "--yes" = { class = "unit", test = "tests/unit/commands/test_reset_confirmation.py" }
 
 ["restart"]

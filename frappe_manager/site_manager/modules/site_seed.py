@@ -25,15 +25,25 @@ credential in the copy. Nothing ELSE from the source's site_config comes across:
 would point the target at the wrong database and the wrong hostname.
 
 Addresses written INSIDE the data -- a URL stored in a webhook row, a link in a
-notification -- still read as the source wrote them. fm does not rewrite them: only the app
-knows which of its own columns hold an address and which hold a label that merely looks like
-one, and a blind sweep over every text column cannot tell those apart. The caller is told,
-and rewrites them itself if its data keeps URLs.
+notification -- still read as the source wrote them. fm does not rewrite them by default:
+only the app knows which of its own columns hold an address and which hold a label that
+merely looks like one, and a blind sweep over every text column cannot tell those apart. The
+caller is told, and rewrites them itself if its data keeps URLs.
+
+``--rewrite-site-name`` asks for that blind sweep anyway, because a site whose own identity is
+derived from its hostname is broken without it: an app that resolves its own service account as
+``bot@<site>`` at runtime leaves, after a copy from a template, every row owned by a user the
+target does not have. The sweep is safe only in the position it runs from -- the target's
+tables were dropped and reloaded moments earlier, so every row it can touch came from the
+source, and there is nothing of the target's to corrupt. It is still a substring replacement
+over every text column, so a source name that is a substring of unrelated content is rewritten
+too; hostnames being what they are, that is the trade the flag makes explicit.
 """
 
 from contextlib import nullcontext
 from typing import TYPE_CHECKING
 
+from frappe_manager import CONTAINER_BENCH_DIR
 from frappe_manager.docker import DockerException
 from frappe_manager.exceptions import FrappeManagerException
 from frappe_manager.output_manager import OutputHandler, blocks, spinner
@@ -163,6 +173,7 @@ def seed(
     *,
     drain: bool,
     output: OutputHandler,
+    rewrite_site_name: bool = False,
 ) -> None:
     """`seed_site_from` with the target bench's background jobs held off for the swap.
 
@@ -194,9 +205,12 @@ def seed(
     held = rq_suspended(orchestrator, output, action="seed") if drain and bench.running else nullcontext()
     label = source_label(bench, source_bench, source)
     with held, spinner(output, f"Loading {label} into {target}"):
-        seed_site_from(bench, source_bench, source, target, output)
+        rewritten = seed_site_from(bench, source_bench, source, target, output, rewrite_site_name=rewrite_site_name)
 
-    output.effect(f"{target} now holds {label}'s data; addresses inside it still read {source}")
+    if rewritten:
+        output.effect(f"{target} now holds {label}'s data, with '{source}' rewritten to '{target}' throughout")
+    else:
+        output.effect(f"{target} now holds {label}'s data; addresses inside it still read {source}")
 
 
 def _warn_if_apps_missing(bench: "Bench", source_bench: "Bench", output: OutputHandler) -> None:
@@ -225,8 +239,13 @@ def seed_site_from(
     source: str,
     target: str,
     output: OutputHandler,
-) -> None:
+    *,
+    rewrite_site_name: bool = False,
+) -> bool:
     """Replace `target`'s database with a copy of `source`'s, then carry the encryption key.
+
+    Answers whether the site name was rewritten, which is not the same as having been asked for:
+    the rewrite is best effort and reports its own failure.
 
     Raises `SiteSeedError` before touching anything when either end is unusable. Once the
     import starts, a failure leaves the target's schema half-written: there is no undo, which
@@ -288,7 +307,9 @@ def seed_site_from(
         host_path.unlink(missing_ok=True)
 
     _copy_encryption_key(source_bench, source, bench, target, output)
+    rewritten = rewrite_site_name and source != target and _rewrite_site_name(bench, target, source, output)
     _clear_cache(bench, target, output)
+    return rewritten
 
 
 def _copy_encryption_key(
@@ -313,6 +334,104 @@ def _copy_encryption_key(
         return
     bench.set_bench_site_config(target, {"encryption_key": key})
     blocks.fact(output, "Copied encryption key", f"from {source}")
+
+
+# Run by `_rewrite_site_name` inside the target's own frappe container. A file, not a command
+# line: the statements carry quoted identifiers and quoted literals, and the database clients
+# fm drives take their SQL as one shell-quoted argument, where a backtick or a double quote
+# would be read by the shell before the server ever sees it.
+#
+# Every char/text family type is swept, so a value is rewritten wherever it lives rather than
+# only in varchar and text. frappe.db hides the dialect, so this is one script for both engines.
+_REWRITE_SCRIPT = '''
+import sys
+
+import frappe
+
+site, source, target = sys.argv[1], sys.argv[2], sys.argv[3]
+frappe.init(site)
+frappe.connect()
+
+TEXT_TYPES = (
+    "varchar", "char", "tinytext", "text", "mediumtext", "longtext", "character varying", "character",
+)
+scope = "public" if frappe.db.db_type == "postgres" else frappe.conf.db_name
+q = '"' if frappe.db.db_type == "postgres" else "`"
+
+rows = frappe.db.sql(
+    """
+    SELECT table_name, column_name FROM information_schema.columns
+    WHERE table_schema = %s AND data_type IN ({})
+    """.format(", ".join(["%s"] * len(TEXT_TYPES))),
+    (scope, *TEXT_TYPES),
+)
+
+columns = {}
+for table, column in rows:
+    columns.setdefault(table, []).append(column)
+
+changed = 0
+for table, cols in columns.items():
+    sets = ", ".join("{0}{1}{0} = REPLACE({0}{1}{0}, %s, %s)".format(q, c) for c in cols)
+    # The WHERE keeps the write off every row that does not mention the source at all, which is
+    # almost all of them; without it this rewrites and re-logs the whole database.
+    where = " OR ".join("{0}{1}{0} LIKE %s".format(q, c) for c in cols)
+    values = []
+    for _ in cols:
+        values.extend([source, target])
+    values.extend(["%" + source + "%"] * len(cols))
+    try:
+        frappe.db.sql("UPDATE {0}{1}{0} SET {2} WHERE {3}".format(q, table, sets, where), values)
+        changed += frappe.db._cursor.rowcount or 0
+    except Exception as exc:
+        print("skipped {}: {}".format(table, exc))
+frappe.db.commit()
+print("REWROTE {} rows across {} tables".format(changed, len(columns)))
+'''
+
+
+def _rewrite_site_name(
+    bench: "Bench",
+    target: str,
+    source: str,
+    output: OutputHandler,
+) -> bool:
+    """Replace the source site's name with the target's in every text column of the target.
+
+    Best effort: the data is already in place, so a failure here is a site that still names the
+    source, which the caller is told about rather than losing the copy over. Answers whether it
+    ran, because the caller's closing line otherwise claims a rewrite that did not happen.
+    """
+    container_path, rel = container_transit_path("rewrite-site-name.py")
+    host_path: Path = bench.path / "workspace" / rel
+    host_path.parent.mkdir(parents=True, exist_ok=True)
+    host_path.write_text(_REWRITE_SCRIPT)
+
+    output.change_head(f"Rewriting '{source}' to '{target}'")
+    # From `sites`, with the interpreter addressed relatively, because frappe.init resolves a
+    # site against the CWD and finds nothing from the bench root. Same reason bench's own helper
+    # does it (frappe.utils.bench_helper).
+    command = f"../env/bin/python {container_path} {target} {source} {target}"
+    try:
+        result = bench.app_manager._container_run(  # noqa: SLF001
+            command,
+            capture_output=True,
+            workdir=f"{CONTAINER_BENCH_DIR}/sites",
+        )
+    except Exception as e:
+        output.warning(
+            f"Rewriting '{source}' to '{target}' failed ({e}). The copy is in place; its rows still name '{source}'."
+        )
+        return False
+    finally:
+        host_path.unlink(missing_ok=True)
+
+    summary = next(
+        (line for line in reversed(str(getattr(result, "combined", result) or "").splitlines()) if "REWROTE" in line),
+        "",
+    )
+    blocks.fact(output, "Rewrote site name", f"{source} -> {target}" + (f" ({summary.strip()})" if summary else ""))
+    return True
 
 
 def _clear_cache(bench: "Bench", target: str, output: OutputHandler) -> None:

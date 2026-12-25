@@ -19,6 +19,7 @@ This is the 1.1.0 cycle.
 ### Fixed [#fixed_0]
 
 - **migrate:** a release that ships no migration no longer stops every command to demand one. The gate compared version numbers, so 1.0.0 being lower than 1.1.0 was enough to refuse `fmx info`, drain every bench's queue and raise a maintenance page to run zero steps. It now asks whether any migration actually applies, which is the same question the migration itself answers, so the two can never disagree. A release that does ship one gates exactly as before.
+- **services:** MariaDB runs with snapshot isolation off, which is what it did before 11.6 turned the setting on by default. With it on, a write to a row that changed since the transaction started raises error 1020 and MariaDB discards the whole transaction, savepoints included; frappe then rolls back to a savepoint that is gone and reports that instead, so a concurrent login answers HTTP 500 with "SAVEPOINT does not exist" and the real cause never appears (frappe/frappe#46566, frappe/frappe#49167). `fmx services migrate` is what moves a host from 10.6 to 11.8, so fmx is what turned this on. A host whose compose predates the setting is amended in place, since the template only ever seeds a compose that is absent; the flag is passed as `--loose-`, so an engine too old to know it starts anyway instead of refusing at boot.
 
 ### Features [#features_0]
 
@@ -29,6 +30,7 @@ This is the 1.1.0 cycle.
 - **ssl:** `fmx ssl add external/DOMAIN` offers to schedule renewal, as the bench path already did; `fmx ssl schedule status` says so when external certificates exist that no entry covers, rather than reporting the bench entry's health as the whole picture
 - **ssl:** `fmx ssl add external/all` is refused as a grammar error instead of trying to issue a certificate for a host literally named `all`
 - **ssl:** shell completion offers `external` and `all` where each ssl command accepts them, so a reserved word is not a word you have to already know
+- **reset:** `--rewrite-site-name` replaces the source site's name with this site's in every text column of the database `--db-site` just copied. A site whose data derives an identity from its own hostname is broken without it -- an account addressed as `something@SITE`, a stored callback URL -- and the breakage surfaces far from the restore, as a missing user or a webhook posting to the template. Off by default, because it is a substring replacement and only the app knows which of its columns hold an address rather than a label that looks like one; the position makes it safe to ask for, since the target's tables were dropped and reloaded moments earlier and every row it can touch came from the source. Measured on a real QA refresh: 13,136 rows across 936 tables, after which the suite ran 248 tests with nothing skipped, against 112 passed and 109 skipped before.
 
 ## v1.0.0 - 2026-12-21
 

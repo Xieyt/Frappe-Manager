@@ -83,6 +83,14 @@ FM_DROPINS_CONF_FILENAME = "fm.conf"
 #     as, and the handshake flag stops a client asking for something else.
 #   * MARIADB_AUTO_UPGRADE=1 runs mariadb-upgrade when the engine version changes, so a tag bump
 #     does not leave the system tables behind.
+#   * --loose-innodb-snapshot-isolation=0 restores the pre-11.6 default. With it ON, a write to a
+#     row changed since the transaction's read view raises ER_CHECKREAD (1020) and MariaDB rolls
+#     back the WHOLE transaction, destroying every savepoint; frappe's savepoint helper then
+#     rolls back to one that is gone and the 1305 it raises masks the 1020 (frappe/frappe#46566,
+#     frappe/frappe#49167 -- concurrent logins return HTTP 500). fmx's own 10.6 -> 11.8 upgrade is
+#     what turns this on for an existing host, so fmx owns the regression. The loose- prefix is
+#     load-bearing: the variable does not exist before 11.6 and an unknown option is fatal at
+#     startup, which would strand a host still pinned to an older engine.
 #   * postgres is pinned to a MAJOR and must stay pinned: there is no equivalent of
 #     MARIADB_AUTO_UPGRADE, and a datadir written by one major refuses to start under the next,
 #     so a tag bump would stop an install rather than upgrade it (check_postgres_datadir_major
@@ -887,6 +895,36 @@ class ServicesManager:
         if command.split(" ")[0] not in STACK_AUTOSTART_EXEMPT_PREFIXES and command not in reconcile_skip:
             self.reconcile_database_services()
 
+    # Required server flags, as rendered into a NEW compose by the services template. A host
+    # built before a flag existed keeps its own compose for good -- the template only ever
+    # seeds a file that is absent -- so each one has to be reconciled onto an existing compose
+    # as well. Appended, never rewritten: an operator may have added flags of their own.
+    MARIADB_REQUIRED_FLAGS = ("--loose-innodb-snapshot-isolation=0",)
+
+    def ensure_mariadb_server_flags(self) -> None:
+        """Add any required mariadb server flag this host's compose predates.
+
+        Takes effect when the container is next recreated; a running server keeps the setting it
+        started with.
+        """
+        if not self.compose_path.exists():
+            return
+
+        mariadb = self.compose_file_manager.yml.get("services", {}).get("mariadb")
+        if mariadb is None:
+            return
+
+        command = mariadb.get("command")
+        if not isinstance(command, list):
+            return
+
+        missing = [flag for flag in self.MARIADB_REQUIRED_FLAGS if flag not in command]
+        if not missing:
+            return
+
+        command.extend(missing)
+        self.compose_file_manager.write_to_file()
+
     def init(self):
         current_system = platform.system()
 
@@ -895,6 +933,7 @@ class ServicesManager:
             template_name = "docker-compose.services.osx.tmpl"
 
         self.compose_file_manager = ComposeFile(self.compose_path, template_name=template_name)
+        self.ensure_mariadb_server_flags()
         self.docker_client = DockerClient(compose_file_path=self.compose_path, output=self.output)
 
         # Transition wiring, not legacy support: on a pre-v1.0.0 compose the proxy service is

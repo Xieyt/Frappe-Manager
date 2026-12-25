@@ -52,6 +52,13 @@ def reset(
             show_default=False,
         ),
     ] = None,
+    rewrite_site_name: Annotated[
+        bool,
+        typer.Option(
+            "--rewrite-site-name",
+            help="With --db-site: replace the source site's name with this site's in every text column of the copied database. For data that derives identity from the hostname -- an account addressed as something@SITE, a stored callback URL -- which otherwise still names the source. A substring replacement, so content that merely contains the source name is rewritten too.",
+        ),
+    ] = False,
     drain: Annotated[
         bool,
         typer.Option(
@@ -105,6 +112,9 @@ def reset(
         raise typer.Exit(1)
 
     source: tuple[Bench, str] | None = None
+    if db_site is None and rewrite_site_name:
+        output.display_error("--rewrite-site-name rewrites the name of the site a copy came FROM, so it needs --db-site.")
+        raise typer.Exit(2)
     if db_site is not None:
         if admin_pass is not None:
             output.display_error(
@@ -152,7 +162,15 @@ def reset(
 
     if source:
         try:
-            seed(bench, source[0], source[1], site, drain=drain, output=output)
+            seed(
+                bench,
+                source[0],
+                source[1],
+                site,
+                drain=drain,
+                output=output,
+                rewrite_site_name=rewrite_site_name,
+            )
         except SiteSeedError as e:
             output.display_error(str(e))
             raise typer.Exit(1) from e
