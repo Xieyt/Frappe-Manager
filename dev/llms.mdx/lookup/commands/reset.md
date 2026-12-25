@@ -75,6 +75,10 @@ Bench, or BENCH/SITE to act on one of its sites. Without a site part, the bench'
 Load another site's database over this one instead of reinstalling it empty, with that site's encryption key so the copied secrets stay readable. A bare name is a site of this bench; BENCH/SITE may name another bench on this host, which has to be running. Only the database moves: files, site config and hostname stay this site's. --admin-pass has nothing to apply to and is refused with it.
 </Option>
 
+<Option flag="--rewrite-site-name" default="false">
+With --db-site: replace the source site's name with this site's in every text column of the copied database. For data that derives identity from the hostname -- an account addressed as something@SITE, a stored callback URL -- which otherwise still names the source. A substring replacement, so content that merely contains the source name is rewritten too.
+</Option>
+
 <Option flag="--drain/--no-drain" default="true">
 With --db-site: wait for in-flight background jobs before replacing the database. --no-drain replaces it while they run, which can corrupt a job mid-write.
 </Option>
