@@ -403,7 +403,7 @@ class TestBuild:
         assert excinfo.value.message.endswith("Failed to build app apps erpnext hrms")
 
 
-UV_INSTALL = f"uv pip install --python {VENV_PYTHON} --no-cache-dir -e apps/"
+UV_INSTALL = f"uv pip install --python {VENV_PYTHON} -e apps/"
 
 
 class TestInstallPythonDeps:

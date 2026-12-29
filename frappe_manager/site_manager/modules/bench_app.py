@@ -21,6 +21,10 @@ from frappe_manager.site_manager.modules.app_cloner import AppCloner, AppClonerE
 from frappe_manager.utils.atomic_write import write_text_atomic
 from frappe_manager.utils.site import host_bench_dir
 
+# Where `provision_cache_dir` lands inside a provisioning container. Not under the bench mount:
+# anything there is part of the staged tree and would ride into the image.
+PROVISION_CACHE_MOUNT = "/opt/fm-cache"
+
 
 def merge_app_overrides(current: list[AppConfig], overrides: list[AppConfig]) -> list[AppConfig]:
     """Merge override apps into an app list by RESOLVED module name.
@@ -78,6 +82,7 @@ class BenchAppManager:
         bench_config: BenchConfig,
         output_handler: OutputHandler | None = None,
         provision_image: str | None = None,
+        provision_cache_dir: Path | None = None,
     ):
         """
         Initialize BenchAppManager.
@@ -90,6 +95,12 @@ class BenchAppManager:
             output_handler: Handler for output operations
             provision_image: If set, provisioning runs via plain ``docker run``
                 against this image (bake/image mode) instead of ``docker compose``.
+            provision_cache_dir: Host directory mounted as uv's cache for those runs. It lives
+                OUTSIDE the staged tree, so it neither rides into the image nor is wiped with
+                it, which is what lets one bake reuse what the last one built. Measured:
+                installing mysqlclient twice through one cache produced the same binary both
+                times, and through a fresh cache a different binary each time -- that package
+                has no wheel for this Python and is compiled on every install.
         """
         self.logger = get_logger(component="app_manager")
         self.bench_name = bench_name
@@ -98,6 +109,7 @@ class BenchAppManager:
         self.bench_config = bench_config
         self.output = output_handler or get_global_output_handler()
         self.provision_image = provision_image
+        self.provision_cache_dir = provision_cache_dir
 
         self.frappe_bench_dir: Path = host_bench_dir(bench_path)
         self.bench_cli_cmd = ["/opt/user/.bin/bench"]
@@ -712,13 +724,17 @@ fi
                 self._container_capture(check_cmd, use_run=use_run)
 
                 for app in apps:
+                    # No --no-cache-dir: a cache is the only thing that makes an install
+                    # reproducible. Compiled packages (mysqlclient has no wheel for this Python)
+                    # produce a different binary on every build from source, which re-stamps the
+                    # whole virtual environment's layer; through a cache the second install
+                    # reuses the first one's wheel byte for byte (measured).
                     install_cmd = [
                         "uv",
                         "pip",
                         "install",
                         "--python",
                         BENCH_PYTHON,
-                        "--no-cache-dir",
                         "-e",
                         f"apps/{app.name}",
                     ]
@@ -738,7 +754,6 @@ fi
                                 "install",
                                 "--python",
                                 BENCH_PYTHON,
-                                "--no-cache-dir",
                                 "-e",
                                 f"apps/{app.name}",
                             ]
@@ -758,7 +773,6 @@ fi
                     "install",
                     "--python",
                     BENCH_PYTHON,
-                    "--no-cache-dir",
                     "-e",
                     f"apps/{app.name}",
                 ]
@@ -1071,6 +1085,11 @@ fi
         )
         bash_command = ["-c", bash_script]
 
+        volumes = [f"{self.frappe_bench_dir}:{bench_mount}"]
+        if self.provision_cache_dir:
+            self.provision_cache_dir.mkdir(parents=True, exist_ok=True)
+            volumes.append(f"{self.provision_cache_dir}:{PROVISION_CACHE_MOUNT}")
+
         run_env = {
             "HOME": bench_mount,
             "USER": "frappe",
@@ -1083,7 +1102,7 @@ fi
             "COREPACK_HOME": f"{bench_mount}/.fnm/corepack",
             "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0",
             "UV_PYTHON_INSTALL_DIR": f"{bench_mount}/.uv/python",
-            "UV_CACHE_DIR": f"{bench_mount}/.uv/cache",
+            "UV_CACHE_DIR": f"{PROVISION_CACHE_MOUNT}/uv" if self.provision_cache_dir else f"{bench_mount}/.uv/cache",
             "UV_PYTHON_DOWNLOADS": "automatic",
             "UV_PYTHON_PREFERENCE": "only-managed",
             "BENCH_USE_UV": "true",
@@ -1104,7 +1123,7 @@ fi
             user="root",
             command=shlex.join(bash_command),
             entrypoint="/bin/bash",
-            volume=[f"{self.frappe_bench_dir}:{bench_mount}"],
+            volume=volumes,
             env=run_env,
             workdir=workdir,
             pull="missing",

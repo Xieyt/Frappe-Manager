@@ -81,6 +81,18 @@ def _bake_tempdir_base() -> str | None:
     return str(base)
 
 
+def _provision_cache_dir() -> Path:
+    """Where provisioning containers keep what they download and build, across bakes.
+
+    On fm's own data filesystem, beside the staging trees: a cache on another filesystem makes
+    uv copy every file instead of hard-linking it. Nothing here reaches the image -- it is
+    mounted outside the bench, and the staged tree's own `.uv/cache` is emptied before packaging.
+    """
+    cache = CLI_DIR / "cache" / "provision"
+    cache.mkdir(parents=True, exist_ok=True)
+    return cache
+
+
 def _clear_uv_cache(frappe_bench_dir: Path) -> None:
     """Empty `.uv/cache` inside a staged bench, keeping the directory present and writable.
 
@@ -432,7 +444,8 @@ class BakeManager:
         for app in sorted(apps_dir.iterdir()):
             if not app.is_dir() or app.is_symlink():
                 continue
-            for volatile in [*sorted(app.glob("*/public/dist")), app / ".git"]:
+            volatiles = [*sorted(app.glob("*/public/dist")), app / ".git"]
+            for volatile in volatiles:
                 if not volatile.is_dir() or volatile.is_symlink():
                     continue
                 rel = volatile.relative_to(frappe_bench_dir)
@@ -440,7 +453,82 @@ class BakeManager:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(volatile), str(target))
                 moved[f"./aside/{rel}"] = f"{CONTAINER_BENCH_DIR}/{rel}"
+        for record in BakeManager._volatile_install_records(frappe_bench_dir):
+            rel = record.relative_to(frappe_bench_dir)
+            target = context_dir / "workspace" / "aside" / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(record), str(target))
+            moved[f"./aside/{rel}"] = f"{CONTAINER_BENCH_DIR}/{rel}"
+        # Removing an entry re-stamps the directory that held it, and that directory rides in
+        # the big layer: measured, `site-packages` came out 11:54:04 in one bake and 11:58:23 in
+        # the next, which is all it takes to give a 1.26 GB layer a new identity.
+        for source in moved:
+            rel = Path(source.removeprefix("./aside/"))
+            for root in (frappe_bench_dir, context_dir / "workspace" / "aside"):
+                for parent in (root / rel).parents:
+                    if root not in parent.parents and parent != root:
+                        break
+                    os.utime(parent, (STAGED_MTIME, STAGED_MTIME))
         return moved
+
+    @staticmethod
+    def _rehydrate_sorted(root: Path) -> None:
+        """Rebuild ``root`` so every directory's entries were created in sorted order.
+
+        A layer's tar is written in the order the filesystem hands entries back, not sorted:
+        measured, 200 files with identical content, modes and times, created in the opposite
+        order, produced a different layer digest. Packages install in parallel, so their
+        directory order varies from bake to bake, and that alone -- with every file, mode, owner
+        and timestamp identical -- gave a 1.26 GB layer a new identity every time.
+
+        Files are hardlinked rather than copied, and the original tree is removed afterwards, so
+        nothing is duplicated on disk and no file reaches the image carrying a second link.
+        """
+        staged = root.with_name(root.name + ".sorted")
+        shutil.rmtree(staged, ignore_errors=True)
+        for parent, dirs, files in os.walk(root):
+            dirs.sort()
+            source = Path(parent)
+            target = staged / source.relative_to(root)
+            target.mkdir(parents=True, exist_ok=True)
+            for name in sorted(dirs + files):
+                entry = source / name
+                landing = target / name
+                if entry.is_symlink():
+                    landing.symlink_to(entry.readlink())
+                    os.utime(landing, (STAGED_MTIME, STAGED_MTIME), follow_symlinks=False)
+                elif entry.is_dir():
+                    landing.mkdir(exist_ok=True)
+                    landing.chmod(stat.S_IMODE(entry.lstat().st_mode))
+                else:
+                    os.link(entry, landing)
+        staged.chmod(stat.S_IMODE(root.lstat().st_mode))
+        # Last: creating an entry re-stamps the directory that gained it, so every directory
+        # above has just been restamped by the walk that filled it.
+        for parent, dirs, _ in os.walk(staged):
+            for name in [*dirs, ""]:
+                os.utime(Path(parent) / name, (STAGED_MTIME, STAGED_MTIME), follow_symlinks=False)
+        shutil.rmtree(root)
+        staged.rename(root)
+
+    @staticmethod
+    def _volatile_install_records(frappe_bench_dir: Path) -> list[Path]:
+        """Every ``.dist-info`` the installer wrote from a source tree rather than a wheel.
+
+        Held apart for the same reason as an app's git history: these carry the wall-clock time
+        of the install that wrote them, and a re-cloned source never hits the installer's cache,
+        so they are rewritten on every bake. Measured: two installs of identical content, with
+        identical file times, still produced different records -- the cache key sees more than
+        content and times. Six such files were enough to re-stamp a 1.26 GB layer.
+
+        Found by the ``uv_cache.json`` beside them, not by app name: a package installed from
+        source need not be one of the bench's apps (frappe pulls one of its own dependencies
+        that way, measured), and a package installed from a wheel never carries that file.
+        """
+        return [
+            record.parent
+            for record in sorted((frappe_bench_dir / "env" / "lib").glob("*/site-packages/*.dist-info/uv_cache.json"))
+        ]
 
     @staticmethod
     def _restore_built_assets(frappe_bench_dir: Path, context_dir: Path, dist: dict[str, str]) -> None:
@@ -918,6 +1006,7 @@ class BakeManager:
                     bench_config=self.bench_config,
                     output_handler=self.output,
                     provision_image=base_image,
+                    provision_cache_dir=_provision_cache_dir(),
                 )
 
                 self.apply_build_overrides(self.bench_config, self.output)
@@ -980,6 +1069,7 @@ class BakeManager:
             # After the labels above: those are read from the refs inside each app's `.git`,
             # which this moves out of the app directory.
             aside = self._stage_volatile_paths_aside(frappe_bench_dir, context_dir)
+            self._rehydrate_sorted(context_dir / "workspace")
             dockerfile = self._render_runtime_dockerfile(frappe_bench_dir, context_dir, aside)
             # Exposed alongside nginx_tag: fmx bake --json reports whether THIS run reached the
             # registry rather than re-deriving it from [build].push.

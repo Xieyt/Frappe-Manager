@@ -1,0 +1,5 @@
+bash: line 6: warning: here-document at line 1 delimited by end-of-file (wanted `PY')
+  File "<stdin>", line 5
+    probe = anchor + "\n            import subprocess as _sp; _sp.run([bash,-c,stat -c "PROBE %y %n"  + str(frappe_bench_dir) + /env/lib/python3.14/site-packages  + str(frappe_bench_dir) + /apps/frappe
+                                                                                                   ^
+SyntaxError: unterminated string literal (detected at line 5)
