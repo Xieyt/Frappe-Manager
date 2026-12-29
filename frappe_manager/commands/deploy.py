@@ -236,10 +236,14 @@ def _is_backward_migrate(state, target: str | None, migrate: bool) -> bool:
     # `repo@sha256:...` when one was recorded, so a tag-only comparison silently stopped firing
     # on exactly the command this guard was written for -- an older image migrating a newer
     # schema, which deletes doctypes it does not know.
-    previous_refs = {
-        getattr(state.previous, "app_image", None),
-        getattr(state.previous, "app_digest", None),
-    } if state and state.previous else set()
+    previous_refs = (
+        {
+            getattr(state.previous, "app_image", None),
+            getattr(state.previous, "app_digest", None),
+        }
+        if state and state.previous
+        else set()
+    )
     return bool(
         migrate
         and state
@@ -475,10 +479,17 @@ def switch(
         typer.Option(
             "--keep",
             metavar="N",
-            help="After a successful deploy, prune old releases keeping the newest N (minimum 1; see fmx prune).",
+            help="Releases to keep when this deploy prunes, instead of \\[switch].keep_releases (minimum 1; see fmx prune). --keep 0 is refused; --no-prune leaves every old release on disk.",
             show_default=False,
         ),
     ] = None,
+    prune: Annotated[
+        bool,
+        typer.Option(
+            "--prune/--no-prune",
+            help="Prune old releases after a successful deploy. On by default: an image bench's release is a whole image, so a host that never prunes grows by one image per deploy until the disk fills.",
+        ),
+    ] = True,
     rolling: Annotated[
         bool | None,
         typer.Option(
@@ -512,6 +523,11 @@ def switch(
         _apply_fields(fields)
 
     _reject_impossible_keep(output, keep)
+    if keep is not None and not prune:
+        output.display_error(
+            "--keep sets how many releases the deploy's prune keeps, so it cannot be combined with --no-prune."
+        )
+        raise typer.Exit(2)
     bench = _load_image_bench(ctx, benchname)
 
     state = bench.bench_config.deployments
@@ -649,7 +665,8 @@ def switch(
             migrate_override=migrate,
             maintenance_override=maintenance,
             restore_db_dumps=dumps,
-            prune_keep=keep,
+            prune_keep=keep if prune else None,
+            prune_after=prune,
             restore_confirmed=yes,
             drain=drain,
             pull=pull,
@@ -657,5 +674,3 @@ def switch(
         )
     if output.wants_structured_data:
         output.print_data(_switch_result(bench))
-
-

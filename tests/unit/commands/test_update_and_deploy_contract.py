@@ -1134,6 +1134,7 @@ class TestSwitchTargetImageResolution:
             "maintenance_override": None,
             "restore_db_dumps": {},
             "prune_keep": None,
+            "prune_after": True,
             # False because no --yes was passed: a restore that would overwrite fm's own mariadb
             # has to be confirmed, not just requested.
             "restore_confirmed": False,

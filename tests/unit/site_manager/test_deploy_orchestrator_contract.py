@@ -658,6 +658,7 @@ class TestDeployPhaseOrder:
             "_run_host_hook",  # host_after_restart
             "set_maintenance_mode",  # OFF
             "_record",
+            "prune_releases",  # last: the deploy has already committed, so a failure here only warns
         ]
 
     def test_preflight_boot_check_precedes_every_change(self, rig):
@@ -2084,17 +2085,21 @@ class TestFinalizeAndRecord:
         r.orch.deploy(NEW_TAG)
         r.orch._record.assert_called_once_with(NEW_TAG, "migrated", nginx_image=NEW_NGINX_TAG, backups=r.backups)
 
-    def test_prune_only_runs_when_keep_was_asked_for(self, rig):
+    def test_prune_runs_without_being_asked(self, rig):
+        """A release here IS an image, so a deploy that never prunes grows the host by one."""
         r = rig()
         r.orch.deploy(NEW_TAG)
+        r.orch.prune_releases.assert_called_once_with(keep=None)
+
+    def test_prune_after_false_leaves_every_release(self, rig):
+        r = rig()
+        r.orch.deploy(NEW_TAG, prune_after=False)
         r.orch.prune_releases.assert_not_called()
+
+    def test_keep_sets_the_retention_for_that_prune(self, rig):
+        r = rig()
         r.orch.deploy(NEW_TAG, prune_keep=3)
         r.orch.prune_releases.assert_called_once_with(keep=3)
-
-    def test_prune_zero_is_still_a_request(self, rig):
-        r = rig()
-        r.orch.deploy(NEW_TAG, prune_keep=0)
-        r.orch.prune_releases.assert_called_once_with(keep=0)
 
     def test_a_failing_prune_never_fails_a_good_deploy(self, rig):
         r = rig(prune_releases={"side_effect": RuntimeError("rmi refused")})

@@ -2901,6 +2901,7 @@ class DeployOrchestrator:
         maintenance_override: Literal["drain", "migrate", "never"] | None = None,
         restore_db_dumps: dict[str, Path] | None = None,
         prune_keep: int | None = None,
+        prune_after: bool = True,
         restore_confirmed: bool = False,
         drain: bool = True,
         pull: bool = False,
@@ -2948,6 +2949,7 @@ class DeployOrchestrator:
                 maintenance_override=maintenance_override,
                 restore_db_dumps=restore_db_dumps,
                 prune_keep=prune_keep,
+                prune_after=prune_after,
                 restore_confirmed=restore_confirmed,
                 drain=drain,
                 pull=pull,
@@ -2991,6 +2993,7 @@ class DeployOrchestrator:
         maintenance_override: Literal["drain", "migrate", "never"] | None = None,
         restore_db_dumps: dict[str, Path] | None = None,
         prune_keep: int | None = None,
+        prune_after: bool = True,
         restore_confirmed: bool = False,
         drain: bool = True,
         pull: bool = False,
@@ -3584,9 +3587,10 @@ class DeployOrchestrator:
             )
         self.output.effect(f"Deployed {new_image}", emoji_code=":rocket:")
 
-        # Opt-in housekeeping: prune old releases only when the caller asked
-        # (--keep N); never by default, and never failing a successful deploy.
-        if prune_keep is not None:
+        # An image bench's release IS an image, so a host that never prunes grows by one image
+        # per deploy until the disk fills; `--no-prune` is the opt-out. Never fails the deploy:
+        # the image is live and recorded by this point.
+        if prune_after:
             try:
                 self.prune_releases(keep=prune_keep)
             except Exception as e:
@@ -3652,8 +3656,8 @@ class DeployOrchestrator:
         uses) references it. A neighbour whose config cannot be parsed stops
         ALL image removal for the run, never just that one image: an
         unreadable neighbour must never shrink what counts as in use.
-        Invoked by ``fm prune``, or after a successful deploy/switch when
-        ``--keep N`` was passed. ``dry_run`` only reports.
+        Invoked by ``fm prune``, and after every successful deploy/switch
+        unless ``--no-prune``. ``dry_run`` only reports.
         """
         state = self.config.deployments
         summary: dict = {"entries": 0, "backups": [], "images": [], "kept": 0}
