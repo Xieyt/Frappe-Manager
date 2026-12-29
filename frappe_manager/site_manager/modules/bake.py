@@ -6,8 +6,8 @@ Builds an immutable app image from a bench configuration:
    ``docker run`` (image runner, see ``BenchAppManager._run_in_provision_image``)
    rather than a live compose service.
 2. ``COPY`` the provisioned ``frappe-bench`` tree into a runtime image on top of
-   the same base image (``Docker/frappe/runtime.Dockerfile``), keeping the
-   existing supervisor entrypoint.
+   the same base image, one layer per app, keeping the existing supervisor
+   entrypoint. The Dockerfile is rendered per bake (:meth:`BakeManager._render_runtime_dockerfile`).
 
 The provisioning step is the exact same shared path used by ``fm create``
 (:func:`frappe_manager.site_manager.provisioner.provision`); only the
@@ -48,6 +48,17 @@ from frappe_manager.utils.site import (
 
 class BakeError(FrappeManagerException):
     """Raised when a bake cannot proceed or fails."""
+
+
+# Every staged file is stamped with this before the build. A layer's identity includes each
+# file's mtime, not just its bytes (measured: the same 50 files, touched and rebuilt --no-cache,
+# produced a different layer digest), and every bake clones fresh -- so without this an app
+# nobody changed would still get a new layer every time and the split below would buy nothing.
+# BuildKit's own SOURCE_DATE_EPOCH does not do it: passed as a build arg it left the file times
+# untouched (measured, buildx v0.39.1), since clamping is an image-output option, not a COPY one.
+# The cost is 773 stale .pyc in a real ten-app tree against 42,449 .py files that ship with no
+# bytecode at all -- Python recompiles those on first import today, so this adds nothing new.
+STAGED_MTIME = 946684800  # 2000-01-01, far enough back to be obviously deliberate
 
 
 def _bake_tempdir_base() -> str | None:
@@ -379,8 +390,141 @@ class BakeManager:
             f"Could not find Docker/{'/'.join(parts)} (looked in: {', '.join(str(c) for c in candidates)}).",
         )
 
-    def _runtime_dockerfile(self) -> Path:
-        return self._build_context_file("frappe", "runtime.Dockerfile")
+    @staticmethod
+    def _strip_bytecode(frappe_bench_dir: Path) -> int:
+        """Delete every ``__pycache__`` from the staged tree, and report how many.
+
+        A ``.pyc`` records the modification time its source had when it was compiled, so one
+        written DURING this bake pins that bake's clock and no two bakes agree. Measured across
+        two bakes of the same commit: 20,380 of 20,769 files in the virtual environment were
+        identical and 389 were not, nearly all of them bytecode -- enough to give a 1.27 GB layer
+        a new identity for nothing. Python rebuilds them on first import, which it already does
+        for the 42,449 source files a real ten-app image ships with no bytecode at all.
+        """
+        removed = 0
+        for path in sorted(frappe_bench_dir.rglob("__pycache__"), reverse=True):
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path, ignore_errors=True)
+                removed += 1
+        return removed
+
+    @staticmethod
+    def _stage_volatile_paths_aside(frappe_bench_dir: Path, context_dir: Path) -> dict[str, str]:
+        """Move the two things in an app that never come back the same -- its built
+        ``public/dist`` and its ``.git`` -- into the context's own ``aside/`` tree, and return
+        ``{context path: image path}`` so each gets a layer of its own.
+
+        Both land back in the image at their real place; they are held apart only so an app's
+        SOURCE keeps one identity across bakes, which is the entire point of the split. Measured
+        across two bakes of one commit: 51 files out of 113,762 in one app differed, 48 of them
+        right-to-left CSS (esbuild names each bundle after its own content) and 3 of them the git
+        packfile, which a fresh clone never reproduces byte for byte. Three megabytes and twenty
+        megabytes respectively, each enough to re-stamp a 1.99 GB layer.
+
+        Moved AFTER the group share so the tree it walks is still whole, and because a move keeps
+        the mode and time that walk just set. Moved after the image labels are read, too: those
+        come from the refs inside ``.git``.
+        """
+        moved: dict[str, str] = {}
+        apps_dir = frappe_bench_dir / "apps"
+        if not apps_dir.is_dir():
+            return moved
+        for app in sorted(apps_dir.iterdir()):
+            if not app.is_dir() or app.is_symlink():
+                continue
+            for volatile in [*sorted(app.glob("*/public/dist")), app / ".git"]:
+                if not volatile.is_dir() or volatile.is_symlink():
+                    continue
+                rel = volatile.relative_to(frappe_bench_dir)
+                target = context_dir / "workspace" / "aside" / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(volatile), str(target))
+                moved[f"./aside/{rel}"] = f"{CONTAINER_BENCH_DIR}/{rel}"
+        return moved
+
+    @staticmethod
+    def _restore_built_assets(frappe_bench_dir: Path, context_dir: Path, dist: dict[str, str]) -> None:
+        """Put every moved ``public/dist`` back once the app image has been built.
+
+        The companion image resolves each ``assets/<app>`` symlink into real files out of
+        ``apps/<app>/.../public`` (:meth:`_materialize_assets`), so the staged tree has to be
+        whole again before it runs -- otherwise the companion ships without a single bundle it
+        exists to serve.
+        """
+        for source in dist:
+            rel = source.removeprefix("./aside/")
+            moved = context_dir / "workspace" / "aside" / rel
+            if not moved.exists():
+                continue
+            target = frappe_bench_dir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(moved), str(target))
+
+    @staticmethod
+    def _split_copy_targets(frappe_bench_dir: Path) -> list[str]:
+        """Paths, relative to the bench root, to give one ``COPY`` each: every app on its own,
+        then one per remaining top-level entry, in a stable order.
+
+        A layer is addressed by its own contents, so an app nobody touched is skipped on the
+        push, on the download and -- the expensive part -- on the unpack. Measured on a test
+        host: a one-file change in one of three pieces re-sent only that piece, and a server
+        holding the previous image pulled the new one in 5s against 9s cold; the same tree built
+        as ONE piece reused nothing and took as long as a cold pull. On the real ten-app image
+        (7,149 MB over 434,173 files) the product's own app is 7% of the bytes.
+
+        Sorted, because the order decides the layer order and a stable image is worth more than
+        any arrangement: dedup works on content, not position, so nothing is gained by putting
+        the volatile apps last.
+        """
+        targets: list[str] = []
+        for entry in sorted(frappe_bench_dir.iterdir(), key=lambda p: p.name):
+            if entry.name == "apps" and entry.is_dir() and not entry.is_symlink():
+                apps = sorted(p.name for p in entry.iterdir())
+                targets.extend(f"apps/{name}" for name in apps)
+                if not apps:
+                    targets.append("apps")
+                continue
+            targets.append(entry.name)
+        return targets
+
+    def _render_runtime_dockerfile(
+        self, frappe_bench_dir: Path, out_dir: Path, dist: dict[str, str] | None = None
+    ) -> Path:
+        """Write this bake's runtime Dockerfile, rendered from the staged tree.
+
+        Written OUTSIDE the build context (``out_dir`` is the context's parent): a Dockerfile
+        inside it would be part of the context and change its hash on every bake.
+
+        ``COPY`` creates the destination directory itself fresh -- 0755 and owned by the build,
+        never carrying the staged directory's mode or owner, measured on a real bake where
+        ``apps/frappe`` arrived 0755 and a container in gid 1000 could not write in it -- so
+        EVERY destination, not only the parents invented along the way, needs its own
+        ``chown``/``chmod g=u``. The two RUN lines touch directory inodes only, so neither copies
+        the tree up on overlayfs the way a recursive one would.
+        """
+        targets = self._split_copy_targets(frappe_bench_dir)
+        copies = [f"COPY --chown=frappe:frappe ./frappe-bench/{t} {CONTAINER_BENCH_DIR}/{t}" for t in targets]
+        fixups = {"/workspace", CONTAINER_BENCH_DIR}
+        for target in targets:
+            fixups.add(f"{CONTAINER_BENCH_DIR}/{target}")
+            if "/" in target:
+                fixups.add(f"{CONTAINER_BENCH_DIR}/{target.rsplit('/', 1)[0]}")
+        for source, destination in sorted((dist or {}).items()):
+            copies.append(f"COPY --chown=frappe:frappe {source} {destination}")
+            fixups.add(destination)
+        fixed = " ".join(sorted(fixups))
+        lines = [
+            "ARG BASE_IMAGE=ghcr.io/rtcamp/frappe-manager-frappe:latest",
+            "FROM ${BASE_IMAGE}",
+            *copies,
+            f"WORKDIR {CONTAINER_BENCH_DIR}",
+            f"RUN chown frappe:frappe {fixed} && chmod g=u {fixed}",
+            "RUN touch /etc/fm-group-shared",
+            'ENTRYPOINT ["/bin/bash","/entrypoint.sh"]',
+        ]
+        path = out_dir / "runtime.Dockerfile"
+        path.write_text("\n".join(lines) + "\n")
+        return path
 
     def _nginx_dockerfile(self) -> Path:
         return self._build_context_file("nginx", "Dockerfile")
@@ -559,19 +703,21 @@ class BakeManager:
     def _apply_group_share(self, frappe_bench_dir: Path) -> None:
         """Make the staged tree group-writable (``g=u``) so a container running under a host
         uid with no account in the image can write through its supplementary gid-1000 group
-        instead of ``update_uid_gid``'s per-file chown walk.
+        instead of ``update_uid_gid``'s per-file chown walk, and stamp every entry with
+        :data:`STAGED_MTIME` on the same walk so an unchanged app keeps its layer identity.
 
-        Run on the STAGING copy, before ``_buildx``, so the modes ride inside the single
-        ``COPY --chown=frappe:frappe`` layer in runtime.Dockerfile. A ``RUN chmod`` done inside
+        Run on the STAGING copy, before ``_buildx``, so the modes ride inside the
+        ``COPY --chown=frappe:frappe`` layers of the rendered Dockerfile. A ``RUN chmod`` done inside
         the image instead would copy up the whole baked tree into its own layer on overlayfs
         (measured: 4.65GB for one layer) -- the same cost this is meant to remove.
 
         The bench ROOT itself is chmod'd too, not just its contents, for every build that reads
         the staged tree directly (`[build].source = "workspace"` reuses it on disk, and it is
         what a manual inspection of the context would see). The image's own
-        `/workspace/frappe-bench` is set separately in runtime.Dockerfile instead: COPY creates
-        that destination directory fresh rather than carrying the staging root's own mode onto
-        it (measured), unlike everything copied INTO it, which does keep the mode set here.
+        `/workspace/frappe-bench` and every parent a nested COPY invents are set separately, in
+        the rendered Dockerfile instead: COPY creates those destination directories fresh rather
+        than carrying the staging parent's own mode onto them (measured), unlike everything
+        copied INTO them, which does keep the mode set here.
 
         ``.ssh`` is pruned outright, directories and contents: OpenSSH refuses a
         group-accessible private key outright, and ``[build].include`` is how deploy keys land
@@ -593,6 +739,9 @@ class BakeManager:
             mode = path.lstat().st_mode
         except FileNotFoundError:
             return
+        # Symlinks carry no mode of their own worth widening, but their time is in the layer
+        # exactly like a file's, so they are stamped before the mode check returns.
+        os.utime(path, (STAGED_MTIME, STAGED_MTIME), follow_symlinks=False)
         if stat.S_ISLNK(mode):
             return
         current = stat.S_IMODE(mode)
@@ -704,7 +853,6 @@ class BakeManager:
         # Exposed so a caller (fmx bake --json) reports the companion bake actually chose, instead
         # of re-deriving it from the app tag -- which would silently diverge from --nginx-image.
         self.nginx_tag = nginx_tag
-        dockerfile = self._runtime_dockerfile()
 
         self.output.info(f"Baking image {tag}")
         self.output.info(f"Companion image: {nginx_tag}")
@@ -795,6 +943,7 @@ class BakeManager:
                 self._apply_includes(frappe_bench_dir, includes)
 
             self.output.change_head("Sharing staged tree by group")
+            self._strip_bytecode(frappe_bench_dir)
             self._apply_group_share(frappe_bench_dir)
 
             self.output.change_head(f"Building runtime image {tag}")
@@ -828,6 +977,10 @@ class BakeManager:
             for _k, _v in labels.items():
                 if _v:
                     extra += ["--label", f"{_k}={_v}"]
+            # After the labels above: those are read from the refs inside each app's `.git`,
+            # which this moves out of the app directory.
+            aside = self._stage_volatile_paths_aside(frappe_bench_dir, context_dir)
+            dockerfile = self._render_runtime_dockerfile(frappe_bench_dir, context_dir, aside)
             # Exposed alongside nginx_tag: fmx bake --json reports whether THIS run reached the
             # registry rather than re-deriving it from [build].push.
             self.pushed = self._should_push(push)
@@ -843,6 +996,7 @@ class BakeManager:
 
             self.output.effect(f"Built image: {tag}", emoji_code=":white_check_mark:")
 
+            self._restore_built_assets(frappe_bench_dir, context_dir, aside)
             self._build_nginx_image(frappe_bench_dir, nginx_tag, platform=platform, load=load)
 
             if self.pushed and not direct:

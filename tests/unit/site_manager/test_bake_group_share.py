@@ -4,18 +4,19 @@
 container running under a host uid with no account in the image can write through its
 supplementary gid-1000 group instead of `update_uid_gid`'s per-file chown walk -- measured
 123s/4GB per container at a real uid mismatch, 15.3min under load). It runs on the STAGING
-copy, before `_buildx`, so the modes ride inside the single `COPY --chown=frappe:frappe`
-layer in runtime.Dockerfile rather than a second `RUN chmod` layer. `.ssh` is left alone:
+copy, before `_buildx`, so the modes ride inside the `COPY --chown=frappe:frappe` layers of
+the rendered Dockerfile rather than a second `RUN chmod` layer. `.ssh` is left alone:
 OpenSSH refuses a group-accessible private key outright.
 
-The marker that tells the entrypoints a baked image took this path is written by
-`runtime.Dockerfile` itself (`RUN touch /etc/fm-group-shared`), not by Python.
+The marker that tells the entrypoints a baked image took this path is written by the rendered
+Dockerfile itself (`RUN touch /etc/fm-group-shared`), not by Python.
 """
 
+import os
 import stat
 from pathlib import Path
 
-from frappe_manager.site_manager.modules.bake import BakeManager
+from frappe_manager.site_manager.modules.bake import STAGED_MTIME, BakeManager
 
 
 def _bm() -> BakeManager:
@@ -156,3 +157,50 @@ def test_already_shared_tree_is_left_alone(tmp_path):
     _bm()._apply_group_share(fb)
 
     assert _mode(f) == 0o664
+
+
+def test_every_entry_is_stamped_with_one_time(tmp_path):
+    """A layer's identity includes each file's mtime, and every bake clones fresh -- unstamped,
+    an app nobody changed would get a new layer on every build."""
+    fb = tmp_path / "frappe-bench"
+    (fb / "apps" / "frappe").mkdir(parents=True)
+    f = fb / "apps" / "frappe" / "hooks.py"
+    f.write_text("x")
+
+    _bm()._apply_group_share(fb)
+
+    for path in (fb, fb / "apps", fb / "apps" / "frappe", f):
+        assert path.lstat().st_mtime == STAGED_MTIME, path
+
+
+def test_symlinks_are_stamped_without_following_them(tmp_path):
+    """`sites/assets` is a symlink into an app's own tree; stamping through it would rewrite
+    the target's time instead of the link's, and the link is what lands in the layer."""
+    fb = tmp_path / "frappe-bench"
+    real = tmp_path / "outside-bench"
+    real.mkdir()
+    before = real.lstat().st_mtime
+    link = fb / "sites" / "assets"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(real)
+
+    _bm()._apply_group_share(fb)
+
+    assert link.lstat().st_mtime == STAGED_MTIME
+    assert real.lstat().st_mtime == before
+
+
+def test_stamping_is_stable_across_runs(tmp_path):
+    """Two bakes of the same source must produce byte-identical staging metadata, or the
+    dedupe this exists for never fires."""
+    fb = tmp_path / "frappe-bench"
+    fb.mkdir()
+    f = fb / "a.txt"
+    f.write_text("x")
+
+    _bm()._apply_group_share(fb)
+    first = (f.lstat().st_mtime, _mode(f))
+    os.utime(f, (1, 1))
+    _bm()._apply_group_share(fb)
+
+    assert (f.lstat().st_mtime, _mode(f)) == first

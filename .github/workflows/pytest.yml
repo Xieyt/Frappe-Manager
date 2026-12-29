@@ -153,7 +153,7 @@ jobs:
           cd /tmp && /tmp/fmvenv/bin/python -c "
           from frappe_manager.site_manager.modules.bake import BakeManager
           d = BakeManager._packaged_docker_dir()
-          assert (d / 'frappe' / 'runtime.Dockerfile').exists(), d
+          assert (d / 'frappe' / 'entrypoint.sh').exists(), d
           assert (d / 'nginx' / 'Dockerfile').exists(), d
           import frappe_manager.docker.docker_client
           "

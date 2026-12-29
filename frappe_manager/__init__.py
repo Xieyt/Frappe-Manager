@@ -27,7 +27,8 @@ CLI_CACHE_PATH = Path.home() / ".cache" / "fm"
 CLI_RECENT_USED_SITES_CACHE_PATH = CLI_CACHE_PATH / "recent_sites.json"
 
 # Container-side bench layout: the CONTRACT with the frappe Docker image
-# (Docker/frappe/Dockerfile pins /workspace/frappe-bench; runtime.Dockerfile COPYs to it).
+# (Docker/frappe/Dockerfile pins /workspace/frappe-bench; bake's rendered runtime Dockerfile
+# COPYs into it, one layer per app).
 # Versioned migrations (migration_manager/migrations/migrate_*.py) deliberately do NOT
 # use these: a migration is a time capsule and must keep writing the paths of its era.
 CONTAINER_BENCH_DIR = "/workspace/frappe-bench"
