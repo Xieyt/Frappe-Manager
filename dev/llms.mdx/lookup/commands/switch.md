@@ -138,7 +138,11 @@ Accept the --restore-db overwrite without being asked. The only way to restore a
 </Option>
 
 <Option flag="--keep" placeholder="N">
-After a successful deploy, prune old releases keeping the newest N (minimum 1; see fmx prune).
+Releases to keep when this deploy prunes, instead of \[switch].keep_releases (minimum 1; see fmx prune). --keep 0 is refused; --no-prune leaves every old release on disk.
+</Option>
+
+<Option flag="--prune/--no-prune" default="true">
+Prune old releases after a successful deploy. On by default: an image bench's release is a whole image, so a host that never prunes grows by one image per deploy until the disk fills.
 </Option>
 
 <Option flag="--rolling/--no-rolling">
