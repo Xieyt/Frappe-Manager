@@ -2504,6 +2504,27 @@ fmx switch prodbench local/mybench:v2
 
 Bake warns about this before spending build time, and prints the exact `fmx create NAME --runtime image --app-image TAG` command for seeding a brand new image bench from the result.
 
+## Running your own script during the build [#build-hooks]
+
+An app can bracket its own install and asset build with scripts. Each of the four keys is optional, and `[apps.hooks.host]` takes the same four to run on the host instead of in the build container:
+
+```toml
+[[apps]]
+name = "shop"
+repo = "acme/shop"
+
+[apps.hooks]
+env = ["SHOP_API_URL"]
+before_deps = "..."          # before this app's python dependencies install
+after_deps = "..."           # after them
+before_build = "echo VITE_API=$SHOP_API_URL > frontend/.env"
+after_build = "..."          # after this app's asset build
+```
+
+Every hook gets `BENCH_PATH`, `APPS` and `APP`. Anything else it reads is named in `env`: each one is taken from fmx's own environment and exported into the hook, in the container and on the host alike, and a name that is not set stops the build before the first hook runs, naming the app and the variable.
+
+Name them even for a host hook that would inherit the value anyway. Hooks move between the two tables, and an undeclared variable is simply absent in the container: an empty string in the script rather than an error, and an image that builds and ships whatever that produced.
+
 ## Inputs [#inputs]
 
 `--include src` or `--include src:dest`
@@ -3105,6 +3126,13 @@ Three rules, each deliberate:
 - Only the variable **names** are logged, never the values.
 
 Shell default syntax like `${FMX_ACTION_TOKEN:-fallback}` is refused rather than passed through. The expanded result is written to a mode-600 file and fmx is given the path, so the secret never appears in a command line.
+
+A secret an app's own build script reads is a different thing, and is named in that app's `[apps.hooks].env` rather than substituted into the config: set it as `env:` on the step as usual, and fmx exports it into the hook. The same rule applies, in that a declared name which is not set stops the build rather than becoming an empty string. See [Running your own script during the build](/tasks/build-an-image#build-hooks).
+
+**[Warning] A called workflow sees neither your env nor your secrets**
+
+If the action runs inside a reusable workflow (`uses: ./.github/workflows/....yml`), the calling workflow's `env:` does not cross into it and neither do its secrets. Declare each one under that workflow's `workflow_call.secrets` and pass it, or the expression evaluates to an empty string and the run stays green.
+
 
 ## If it goes wrong [#if-it-goes-wrong]
 
