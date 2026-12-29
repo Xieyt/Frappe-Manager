@@ -60,7 +60,7 @@ Secrets are mounted into their containers as Docker secrets, never as environmen
 ├── configs/nginx/conf/conf.d/          the bench's server block, rendered from the site map
 ├── configs/nginx/conf/custom/          drop-ins: yours, except the files named below
 ├── configs/nginx/conf/http_auth/       the htpasswd file behind fmx auth
-├── configs/nginx/logs/                 the JSON access log and the error log
+├── configs/nginx/logs/                 the JSON access log and the error log, plus rotated archives
 └── workspace/frappe-bench/             the bench itself
 ```
 
@@ -76,7 +76,7 @@ Secrets are mounted into their containers as Docker secrets, never as environmen
 ~/frappe/benches/mybench.localhost/workspace/frappe-bench/
 ├── apps/                   frappe, erpnext and your own
 ├── sites/                  apps.txt, common_site_config.json, and one directory per site
-├── logs/                   web, worker and scheduler output
+├── logs/                   web, worker and scheduler output, plus rotated archives
 ├── config/                 the split *.fm.supervisor.conf files and the gunicorn wrapper
 └── env/                    this bench's virtualenv
 ```

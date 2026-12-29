@@ -43,7 +43,7 @@ mybench : Waiting for service mariadb:3306 timed out. 120
 | `ERR_TOO_MANY_REDIRECTS` behind Cloudflare | The domain is proxied (orange-clouded) in the Cloudflare dashboard | [Run fmx behind a proxy or CDN](/tasks/run-fmx-behind-a-proxy-or-cdn#if-it-does-not-work-the-first-time) |
 | `fmx ssl add` refuses outright, or HTTP-01 never completes | `dig +short example.com` and `curl -v http://example.com/.well-known/acme-challenge/test` | [Issue an HTTPS certificate](/tasks/issue-https-certificate#if-it-does-not-work-the-first-time) |
 | DNS-01 (Cloudflare) challenge fails | `fmx ssl dns-config cloudflare --show` | [Issue a certificate when port 80 is closed](/tasks/issue-certificate-when-port-80-is-closed#if-it-does-not-work-the-first-time) |
-| The renewal cron ran last night and nothing renewed | Run `fmx ssl renew all` by hand and read the real error; cron's minimal `PATH` is the usual cause | [Keep certificates renewed](/tasks/keep-certificates-renewed#if-it-does-not-work-the-first-time) |
+| The renewal cron ran last night and nothing renewed | `fmx ssl schedule status` first: it says outright when the recorded binary no longer runs, which an fmx upgrade causes. Otherwise run `fmx ssl renew all` by hand and read the real error | [Keep certificates renewed](/tasks/keep-certificates-renewed#if-it-does-not-work-the-first-time) |
 
 ## Bench creation failed partway through [#bench-creation-failed-partway-through]
 
@@ -135,7 +135,7 @@ A crashed worker used to cause this with no job running at all: its last registr
 |---|---|---|
 | "fmx's global services & configuration are behind (vX < vY). Run 'fmx services migrate' first." | The bench tier never migrates the host-wide services tier as a side effect. | `fmx services migrate`, then `fmx migrate all` |
 | "The `<engine>` datadir is parked mid-rollback at `<path>`. Starting the engine now would create an empty database over the gap. Resolve the rollback (or restore the parked directory by hand) before starting services." from `fmx services start <engine>`, `fmx services restart <engine>` (with or without `--recreate`) and `fmx services migrate`; `fmx migrate` ends the opening sentence with "Resolve that rollback (or restore the parked directory by hand) before migrating benches." instead, since it never starts the engine itself | A previous engine-upgrade rollback (the shared database's datadir or volume, moved aside mid-recovery) never finished, so the data at that path is not reliably the live datadir yet. All four commands now refuse identically; a sibling service, or the host's other database engine, still starts, since the guard is scoped to the engine the marker names. Until now, `fmx services migrate`'s own refusal reached only `fm.log`, so the console just showed a bare failed command; it is printed there too now. | Restore the parked directory by hand, then retry. Re-running `fmx services migrate` only resumes the rollback when the parked engine is already running: if it is stopped, the ordinary case right after a parked rollback, `fmx services migrate` hits this exact refusal instead of starting it over the gap. |
-| "Run: `fmx migrate <bench>`" | That bench is behind the CLI you have installed. | `fmx migrate <bench>` |
+| "Run: `fmx migrate <bench>`" | That bench is behind the CLI you have installed and a migration applies to it. | `fmx migrate <bench>` |
 | A migration refuses, naming `[schema]` as unknown | A missing or unparseable `[schema].version` in `bench_config.toml` reads as version `0.0.0`; fmx will not guess rather than risk re-running migrations against a state that may already be current. | If you know the real version (for example, a bench restored from a partial backup), write it into `bench_config.toml` by hand and re-run. |
 | "Cannot migrate from v0.18.0. Minimum supported version is v0.19.0." | Migrations only reach back to v0.19.0; anything older needs the path the message prints. | No single command does this today: install each intermediate fmx version in turn (starting at v0.19.0) and run `fmx services migrate` / `fmx migrate all` at each stop before moving to the next. See [Migrations](/lookup/migrations#minimum-supported-version). |
 | "Bench not found at `~/frappe/sites/...`" after upgrading | 1.0.0 moved benches to `~/frappe/benches`; something still names the old folder | Look under `~/frappe/benches`; `fmx list` always shows the real set |
@@ -222,6 +222,32 @@ fmx reads the registry's own answer and names the fix in the error it prints, so
 | refused an anonymous request | that image is private: `docker login <registry>`. fmx uses the daemon's credentials and holds none itself |
 
 Retry with `fmx self update-images`, or by running the same command again if this was a first install. If pulls still fail, check the CLI log for details: [Which log answers which question](#which-log-answers-which-question).
+
+## A bench is filling the disk [#a-bench-is-filling-the-disk]
+
+`fmx info BENCH` ends with a `disk` table saying where the space went before anything is deleted:
+
+```
+  disk
+    what            have    reclaim         limit
+    db backups    5.4 MB          -        3 kept  2 taken before upgrades
+    bench log   206.1 MB  ~142.1 MB  10.0 MB/file  12 files, 2 compressed
+    nginx log    25.5 KB          -  10.0 MB/file  2 files, biggest 21.8 KB
+    releases           -          -        7 kept  all within keep
+```
+
+`have` is what the location holds, counting only files a prune can act on. `reclaim` is what `fmx prune BENCH` would free, with a leading `~` when some of it is compression rather than deletion. `limit` is the setting that decides: a per-file size for logs, a count for backups and releases. Anything else sharing a log directory gets its own `not managed` row.
+
+`fmx services prune --dry-run` covers the shared services, whose own table is on `fmx services info`. Releases carry no size because a release is a docker image and only Docker knows what one costs: `docker system df` answers that.
+
+Common causes, in the order they usually turn up:
+
+| Row | Why it grew |
+|---|---|
+| `bench log` | Frappe rotates by size and keeps its numbered files until a prune trims them. A debug log level fills these fast |
+| `db backups` | every `fmx migrate` takes one first, so a host upgraded often accumulates them |
+| `releases` | each deploy to an image bench leaves an image behind, kept to `[switch].keep_releases` |
+| `not managed` | something else writes into a log directory. fmx leaves those alone |
 
 ## A site is missing or unmanaged [#a-site-is-missing-or-unmanaged]
 

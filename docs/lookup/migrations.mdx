@@ -1,6 +1,6 @@
 ---
 title: "Migrations"
-description: "The two migration tiers, version tracking, the gate that refuses a stale bench, and what every --on-failure value does."
+description: "The two migration tiers, version tracking, the gate that refuses a bench with migrations still to apply, and what every --on-failure value does."
 ---
 
 This page is the reference for how migrations work. Depending on what you came for:
@@ -37,11 +37,13 @@ Never migrates the global services as a side effect, because the services tier p
 
 </Callout>
 
-## Every bench command requires a migrated bench [#migration-gate]
+## Every bench command requires a bench with no migration pending [#migration-gate]
+
+The gate asks the same question the migration itself answers: does any migration module apply between the recorded version and this CLI's. A newer fmx that ships no migration for that span gates nothing, so a version bump alone never costs a bench its uptime.
 
 | Gate | Behavior |
 |---|---|
-| Top-level callback, before any subcommand | if global config or the named bench is behind, warns and asks: **Update now** (runs inline, unattended, `--on-failure=rollback`) or **Update later** (exits 1) |
+| Top-level callback, before any subcommand | if a migration applies to global config or to the named bench, warns and asks: **Update now** (runs inline, unattended, `--on-failure=rollback`) or **Update later** (exits 1) |
 | `check_bench_migration_required`, carried by every command touching a live bench | no prompt: prints `Run: fmx migrate <bench>`, exits 1. Catches benches the callback couldn't resolve from `sys.argv` |
 
 | Skips the callback gate entirely | `list`, `compose`, `self update-images`, `migrate`, `services migrate`, `bake`, `switch`, `prune`, `services prune`, `services ports` |
@@ -86,8 +88,8 @@ Migration path: v0.18.0 → v0.19.0 → v1.0.0
 
 | Command | Does | `--dry-run` |
 |---|---|---|
-| `fmx services migrate` | migrates shared services + fmx's own config; drains every running bench first (`--no-drain` opts out), maintenance page during the run (`--no-maintenance` opts out); already-current says so, exits 0 | prints the plan card with the step checklist rendered static (every row `·`), then `Dry run: nothing migrated`; already-current prints `✓ Global services & configuration already at vX.Y.Z`; exits 0 either way, never prompts; scriptable "is a migration pending?" probe: check the printed line, not the exit code |
-| `fmx migrate BENCH` / `fmx migrate all` | refused while services are behind. Drains the running target, maintenance page for the run (page drops once the bench answers, or stays with a notice if the run stops with the bench down). `--no-drain`/`--no-maintenance` opt out; `--yes` answers the confirmation; `--exclude-bench` (with `all`) leaves named benches alone; `--rerun` re-applies the current release's steps to an already-current target | same probe, per bench, keeping the numbered steps list; an already-current bench prints `BENCH: nothing to migrate (vX.Y.Z)` instead of a plan |
+| `fmx services migrate` | migrates shared services + fmx's own config; drains every running bench first (`--no-drain` opts out), maintenance page during the run (`--no-maintenance` opts out), both skipped when no step applies; already-current says so, exits 0 | prints the plan card with the step checklist rendered static (every row `·`), then `Dry run: nothing migrated`; already-current prints `✓ Global services & configuration already at vX.Y.Z`; exits 0 either way, never prompts; scriptable "is a migration pending?" probe: check the printed line, not the exit code |
+| `fmx migrate BENCH` / `fmx migrate all` | refused while services are behind. Drains the running target, maintenance page for the run, neither when no step applies (page drops once the bench answers, or stays with a notice if the run stops with the bench down). `--no-drain`/`--no-maintenance` opt out; `--yes` answers the confirmation; `--exclude-bench` (with `all`) leaves named benches alone; `--rerun` re-applies the current release's steps to an already-current target | same probe, per bench, keeping the numbered steps list; an already-current bench prints `BENCH: nothing to migrate (vX.Y.Z)` instead of a plan |
 
 ```
 migration plan   v0.20.0 → v1.0.0.dev0 · 36 steps · may take a while
