@@ -9,6 +9,7 @@ to build a two-server fixture to exercise the external path. A guard nothing exe
 guard that can be removed by a refactor without anything saying so.
 """
 
+from contextlib import suppress
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -28,13 +29,13 @@ def _bench(name: str, *, external: dict[str, object] | None = None):
 _EXTERNAL = SimpleNamespace(name="app_prod", host="db.example.com")
 
 
-def _seed(source_bench, bench, source="src.localhost", target="dst.localhost"):
+def _seed(source_bench, bench, source="src.localhost", target="dst.localhost", output=None):
     seed_site_from(
         bench=bench,
         source_bench=source_bench,
         source=source,
         target=target,
-        output=MagicMock(),
+        output=output or MagicMock(),
     )
 
 
@@ -58,13 +59,26 @@ def test_an_external_target_is_refused_before_anything_is_dropped():
     assert "db.example.com" in str(refusal.value)
 
 
-def test_a_stopped_source_bench_is_refused_before_the_external_check():
-    """Ordering matters only in that neither reaches the dump; this pins the message an
-    operator actually gets, which names the command that fixes it."""
-    source_bench = _bench("other")
+def test_an_external_source_is_refused_even_while_it_is_stopped():
+    """A stopped source is no longer a refusal, so the external check must still fire on one."""
+    source_bench = _bench("other", external={"src.localhost": _EXTERNAL})
     source_bench.running = False
 
     with pytest.raises(SiteSeedError) as refusal:
         _seed(source_bench, _bench("mybench"))
 
-    assert "fmx start other" in str(refusal.value)
+    assert "as the source" in str(refusal.value)
+
+
+def test_a_stopped_source_bench_says_so_and_carries_on():
+    """A template kept stopped between refreshes dumps through a throwaway container."""
+    source_bench = _bench("other")
+    source_bench.running = False
+    output = MagicMock()
+
+    # The mocked bench cannot resolve a schema, so the run dies further along; what is pinned
+    # is that it got past the guard at all, which used to end it here.
+    with suppress(Exception):
+        _seed(source_bench, _bench("mybench"), output=output)
+
+    assert any("throwaway" in str(c) for c in output.warning.call_args_list)

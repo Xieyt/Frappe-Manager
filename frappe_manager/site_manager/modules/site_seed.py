@@ -131,7 +131,9 @@ def resolve_source(bench: "Bench", services, source: str, output: OutputHandler)
 
     bench_part, _, site_part = source.partition("/")
     if site_part:
-        source_bench = bench if bench_part == bench.name else Bench.get_object(bench_part, services, output_handler=output)
+        source_bench = (
+            bench if bench_part == bench.name else Bench.get_object(bench_part, services, output_handler=output)
+        )
         source_site = site_part
     else:
         source_bench, source_site = bench, source
@@ -255,10 +257,10 @@ def seed_site_from(
         raise SiteSeedError(f"--db-site names '{source}', which is the site being acted on. Name a different site.")
 
     if not source_bench.running:
-        raise SiteSeedError(
-            f"Bench '{source_bench.name}' is not running, and its frappe container is how its database is "
-            f"reached. Start it with 'fmx start {source_bench.name}', then run this again."
-        )
+        # The dump runs the client in the source's frappe container, and the manager falls back to
+        # a throwaway `compose run` when that container is down: a template bench kept stopped
+        # between refreshes is the normal case, not an error to send the caller away over.
+        output.warning(f"'{source_bench.name}' is not running, so the dump runs in a throwaway container of its own.")
 
     _refuse_external(source_bench, source, "source")
     _refuse_external(bench, target, "target")
