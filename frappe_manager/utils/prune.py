@@ -334,7 +334,8 @@ def summarize_disk_rows(
     keep_sessions: int,
     keep_archives: int,
     over_bytes: int,
-    releases_beyond: int = 0,
+    releases_beyond: int | None = None,
+    keep_releases: int | None = None,
 ) -> tuple[list[DiskRow], bool]:
     """``(rows, actionable)`` for the info cards' `disk` section, shaped like `docker system df`:
     what the directory holds against what a prune would free.
@@ -369,7 +370,10 @@ def summarize_disk_rows(
 
     for label, log_dir in log_dirs:
         plan = plan_log_prune([log_dir], over_bytes, keep_archives)
-        biggest = max((p for p in log_dir.glob("*.log") if p.is_file()), key=lambda p: p.stat().st_size, default=None)
+        # Zero-byte files are not candidates for "biggest": a bench that has started but logged
+        # nothing has a dozen of them, and naming an arbitrary one reads as a finding.
+        sized = [p for p in log_dir.glob("*.log") if p.is_file() and p.stat().st_size]
+        biggest = max(sized, key=lambda p: p.stat().st_size, default=None)
         # A rotation gzips the live file and truncates it in place, so its bytes shrink rather
         # than vanish -- `execute_log_prune` deliberately counts none of them, since a failed
         # unlink must not read as space back. The row still shows them, flagged approximate: a
@@ -381,6 +385,12 @@ def summarize_disk_rows(
                 if len(plan.rotations) == 1
                 else f"{len(plan.rotations)} files compressed"
             )
+        elif plan.drop_count:
+            # Archives gzip to a fraction of the text they hold, so this row's `have` stays
+            # small while the thing being deleted is the whole of it. Naming the live file
+            # here would point at the one file the prune does NOT touch.
+            noun = "archive" if plan.drop_count == 1 else "archives"
+            detail = f"{plan.drop_count} old {noun}"
         elif biggest:
             detail = f"{biggest.name} biggest"
         else:
@@ -396,9 +406,17 @@ def summarize_disk_rows(
             )
         )
 
-    if releases_beyond:
+    if releases_beyond is not None and keep_releases is not None:
+        # An image release IS a docker image, and only docker knows what one costs; an info card
+        # may never call docker. So this row carries a count and admits to no bytes.
         rows.append(
-            DiskRow(label="releases", have=None, reclaim=None, limit="", detail=f"{releases_beyond} beyond keep")
+            DiskRow(
+                label="releases",
+                have=None,
+                reclaim=None,
+                limit=f"{keep_releases} kept",
+                detail=f"{releases_beyond} beyond keep" if releases_beyond else "all within keep",
+            )
         )
 
     return rows, any(row.reclaim for row in rows) or bool(releases_beyond)

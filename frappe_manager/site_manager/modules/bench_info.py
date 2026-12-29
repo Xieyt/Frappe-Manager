@@ -1263,7 +1263,7 @@ class BenchInfo:
             value = getattr(bench_prune, name, None) if bench_prune else None
             return value if value is not None else getattr(host_prune, name)
 
-        releases_beyond = 0
+        releases_beyond = keep_releases = None
         if config.runtime == BenchRuntime.image and config.deployments and config.deployments.history:
             keep_releases = config.switch.keep_releases if config.switch else 7
             releases_beyond = max(0, len(config.deployments.history) - keep_releases)
@@ -1278,6 +1278,7 @@ class BenchInfo:
             keep_archives=int(_setting("keep_log_archives")),
             over_bytes=parse_size(_setting("rotate_logs_over")),
             releases_beyond=releases_beyond,
+            keep_releases=keep_releases,
         )
         card.section("disk")
         for label, value in disk_rows_as_facts(rows):
