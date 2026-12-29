@@ -16,6 +16,7 @@ that app's dependency install and asset build, shared by create and bake (see
 """
 
 import contextlib
+import os
 import tempfile
 import time
 from collections.abc import Iterator
@@ -40,6 +41,7 @@ from frappe_manager.site_manager.bench_config import (
 )
 from frappe_manager.site_manager.hooks import app_has_build_hooks, hook_env, hook_script
 from frappe_manager.site_manager.modules.bench_app import BenchAppManager
+from frappe_manager.utils.config_keys import declared_field
 from frappe_manager.utils.docker import run_command_with_exit_code
 
 
@@ -153,6 +155,34 @@ def provision(
     )
 
 
+def declared_hook_env(hooks) -> dict[str, str]:
+    """Values for the variables an app's hooks declared, read from fmx's own environment.
+
+    A name that is not set is left out rather than exported empty: `_check_declared_hook_env`
+    has already refused the build, and an empty export would be the exact silence this exists
+    to remove."""
+    names = declared_field(hooks, "env") if hooks is not None else None
+    if not names:
+        return {}
+    return {name: os.environ[name] for name in names if name in os.environ}
+
+
+def _check_declared_hook_env(apps: list[AppConfig]) -> None:
+    """Refuse the whole build when a declared hook variable is unset.
+
+    Before the first hook runs, not at the hook: a bake that fails twenty minutes in, after
+    cloning and installing, costs the same as one that fails at the start and tells you less."""
+    missing = {
+        app.name: [name for name in names if name not in os.environ]
+        for app in apps
+        if (names := declared_field(app.hooks, "env") if app.hooks is not None else None)
+    }
+    missing = {app: names for app, names in missing.items() if names}
+    if missing:
+        detail = "; ".join(f"{app} needs {', '.join(names)}" for app, names in missing.items())
+        raise ProvisionHookError(f"Hook environment is not set: {detail}")
+
+
 def _run_build_hook(
     app_manager: BenchAppManager,
     value: str | None,
@@ -202,6 +232,11 @@ def _run_build_hook(
     host_script = logs_dir / name
     container_script = f"{CONTAINER_BENCH_DIR}/logs/{name}"
     host_script.write_text(script)
+    # 0600: the script carries the exported values of whatever `[apps.hooks].env` declared, and
+    # this one lands in the bench's logs directory rather than a private temp dir. Passing them
+    # as container `--env` instead would put them in the container's process listing, which
+    # `_container_run` refuses by contract. The container runs as the host uid, so it still reads.
+    host_script.chmod(0o600)
     try:
         result = app_manager._container_run(f"bash {container_script}", capture_output=True, use_run=use_run)  # noqa: SLF001
         for line in getattr(result, "combined", None) or []:
@@ -230,12 +265,15 @@ def _install_with_app_hooks(
     then for each app run its build hooks around ``bench build --app <name>``."""
     app_names = ",".join(app.name for app in apps)
 
+    _check_declared_hook_env(apps)
+
     def app_env(app: AppConfig) -> dict[str, str]:
         return hook_env(
             {
                 "BENCH_PATH": str(app_manager.frappe_bench_dir),
                 "APPS": app_names,
                 "APP": app.name,
+                **declared_hook_env(app.hooks),
             }
         )
 

@@ -1335,6 +1335,15 @@ class AppBuildHooks(BuildHookScripts):
     """Per-app build hooks: container scripts + a nested ``host`` set."""
 
     host: BuildHookScripts | None = Field(None, description="Host-side build hooks for this app.")
+    # Declared, not inherited: a host hook is a subprocess and already sees fm's whole
+    # environment, while a container hook sees only what is handed to it -- so the same hook
+    # text silently expanded to empty in one place and worked in the other. Naming the
+    # variables makes both locations identical AND gives the pre-flight check something to
+    # fail on; forwarding everything instead would put every token on the machine into a
+    # build container nobody audits.
+    env: list[str] | None = Field(
+        None, description="Environment variables this app's hooks need, taken from fmx's own environment."
+    )
 
 
 class SwitchHookScripts(BaseModel):
