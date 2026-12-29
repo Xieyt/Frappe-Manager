@@ -2676,6 +2676,7 @@ class TestRollback:
             "_health_check",
             "_up_workers",
             "_ensure_nginx",
+            "_exec_frappe",
             "resume_workers",
             "set_maintenance_mode",
             "_record",
@@ -2700,6 +2701,28 @@ class TestRollback:
         orch._backup_all.assert_not_called()
         orch._run_host_hook.assert_not_called()
         orch._run_container_hook.assert_not_called()
+
+    def test_rollback_clears_each_sites_cache_before_resuming_workers(self, tmp_path):
+        """The failed image left its own module map and doctype meta in the cache, and frappe
+        rebuilds those only on a miss -- the old image would otherwise run on them."""
+        orch, manager = self._rollback_rig(tmp_path, site_names=[SITE, "second.localhost"])
+        orch.rollback(OLD_TAG)
+        cleared = [c.args[0] for c in orch._exec_frappe.call_args_list]
+        assert cleared == [
+            f"{BENCH_BIN} --site {SITE} clear-cache",
+            f"{BENCH_BIN} --site second.localhost clear-cache",
+        ]
+        names = [n for n, _a, _k in manager.mock_calls]
+        assert names.index("_exec_frappe") < names.index("resume_workers")
+
+    def test_a_failing_cache_clear_only_warns(self, tmp_path):
+        """A rollback that cannot reach one site still finishes: the alternative is a bench left
+        on the image that just failed its health gate."""
+        orch, _ = self._rollback_rig(tmp_path)
+        orch._exec_frappe.side_effect = docker_error("gone")
+        orch.rollback(OLD_TAG)
+        orch.set_maintenance_mode.assert_called_once_with(0)
+        assert any("clear-cache failed" in str(c.args) for c in orch.output.warning.call_args_list)
 
     def test_rollback_clears_maintenance_mode_globally(self, tmp_path):
         orch, _ = self._rollback_rig(tmp_path)

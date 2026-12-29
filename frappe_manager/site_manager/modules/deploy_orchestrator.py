@@ -3803,6 +3803,15 @@ class DeployOrchestrator:
         self._up_workers()
         self._ensure_nginx()
 
+        for site in self.sites:
+            # The image that just failed filled this cache from ITS code, and frappe rebuilds the
+            # entries only when they are MISSING: without this the old image runs on the new
+            # release's module map and doctype meta, and imports modules it does not carry.
+            try:
+                self._exec_frappe(f"{BENCH_BIN} --site {site} clear-cache")
+            except Exception as e:
+                self.output.warning(f"{site}: clear-cache failed (continuing): {e}")
+
         self.resume_workers()
         try:
             self.set_maintenance_mode(0)
