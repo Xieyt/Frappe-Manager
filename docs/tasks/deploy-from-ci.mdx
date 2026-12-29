@@ -104,6 +104,14 @@ Three rules, each deliberate:
 
 Shell default syntax like `${FMX_ACTION_TOKEN:-fallback}` is refused rather than passed through. The expanded result is written to a mode-600 file and fmx is given the path, so the secret never appears in a command line.
 
+A secret an app's own build script reads is a different thing, and is named in that app's `[apps.hooks].env` rather than substituted into the config: set it as `env:` on the step as usual, and fmx exports it into the hook. The same rule applies, in that a declared name which is not set stops the build rather than becoming an empty string. See [Running your own script during the build](/tasks/build-an-image#build-hooks).
+
+<Callout type="warn" title="A called workflow sees neither your env nor your secrets">
+
+If the action runs inside a reusable workflow (`uses: ./.github/workflows/....yml`), the calling workflow's `env:` does not cross into it and neither do its secrets. Declare each one under that workflow's `workflow_call.secrets` and pass it, or the expression evaluates to an empty string and the run stays green.
+
+</Callout>
+
 ## If it goes wrong [#if-it-goes-wrong]
 
 - **The target's fmx can't be found.** The action's pre-flight check fails before the bake runs, so you don't burn build minutes and a registry push on a deploy that can't land. Set `fmx-remote-path`, or install `fmx` on the target first.
