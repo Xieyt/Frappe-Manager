@@ -21,6 +21,7 @@ Until a backend is connected the domain answers `503 Backend Not Connected` over
 
 - The domain must not already be served by a bench, or already have a live backend in the proxy (a container publishing `VIRTUAL_HOST` for it). Point those at the bench instead with `fmx ssl add BENCH/DOMAIN`, or drop the conflicting backend first.
 - `list`, `renew` and `remove` take the same `external/` address: `fmx ssl renew external/example.com`, or `fmx ssl renew external` for every one of them.
+- Nothing renews these unless a schedule covers them. `fmx ssl add` offers to set one up as it issues; otherwise `fmx ssl schedule enable` writes an entry for them alongside the bench one. See [Keeping certificates renewed](/tasks/keep-certificates-renewed).
 
 ## Connecting the backend [#connecting-the-backend]
 

@@ -6,16 +6,25 @@ One command and every certificate on the host renews itself before it expires:
 fmx ssl schedule enable
 ```
 
-That writes a crontab entry running `fmx ssl renew all` twice a day, twelve hours apart, at a minute fmx picks. Check what it recorded:
+That writes a crontab entry running `fmx ssl renew all` twice a day, twelve hours apart, at a minute fmx picks. A host holding certificates for external domains gets a second entry for `fmx ssl renew external`, because `all` covers benches only. Check what it recorded:
 
 ```bash
 fmx ssl schedule status
 ```
 
-A certificate with more than 30 days left is skipped, so the run costs nothing on the days nothing is due. `fmx ssl list mybench` shows the expiry date going forward, and `fmx ssl schedule disable` removes the entry again.
+A certificate with more than 30 days left is skipped, so the run costs nothing on the days nothing is due. `fmx ssl list mybench` shows the expiry date going forward, and `fmx ssl schedule disable` removes the entries again.
+
+Either command takes `external` to act on that half alone, `--at HH:MM` to choose the first of the two hours, and `--dry-run` to print what would be written:
+
+```bash
+fmx ssl schedule enable --at 04:00    # runs at 04:xx and 16:xx
+fmx ssl schedule disable external     # leave the bench entry alone
+```
+
+`status` reports three things worth acting on: no schedule at all, external certificates that no entry covers, and a schedule whose recorded path no longer runs. The last happens when an fmx upgrade moves the binary, and it is the failure the schedule exists to prevent, so it is named rather than left to a silent 3am error.
 
 <Callout type="warn" title="Nothing renews until you do this">
-fmx schedules nothing on its own. A certificate issued today expires in ninety days unless something runs `fmx ssl renew`, so `fmx ssl add` offers to schedule renewal at the moment it issues one.
+fmx schedules nothing on its own. A certificate issued today expires in ninety days unless something runs `fmx ssl renew`, so `fmx ssl add` offers to schedule renewal at the moment it issues one, and offers to repoint a schedule whose binary has moved.
 </Callout>
 
 ## Before you start [#renewals]

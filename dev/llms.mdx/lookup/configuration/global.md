@@ -191,9 +191,15 @@ Retention for the disk-hygiene commands, [`fmx prune`](/lookup/commands/prune) a
 ```toml
 [prune]
 keep_backup_sessions = 3      # backup sessions kept per backups/migrations and backups/workers dir
-keep_log_archives    = 3      # rotated .gz files kept per log file
+keep_log_archives    = 3      # rotated files kept per log file, fmx's and Frappe's
 rotate_logs_over     = "10M"  # only log files larger than this get rotated
 ```
+
+`keep_log_archives` covers two kinds of file. fmx writes `<name>.log.<timestamp>.gz` when it rotates. Frappe writes `<name>.log.1` through `.N` through Python's rotating log handler, on its own schedule and with no compression. Both are archives of the same log, so one retention applies to both, oldest deleted first.
+
+That makes the value a ceiling at prune time rather than a continuous limit. Frappe keeps recreating its numbered files between prunes, so the count drifts back up to whatever Frappe is configured to keep; a prune cuts it to this number again. Raising the value above Frappe's own count changes nothing, because fmx only deletes.
+
+Those numbered files used to be invisible to fmx and were never deleted. On one bench they were 165 MB of a 207 MB log directory. If you want that history kept, set this higher or leave `logs` out of the prune.
 
 ---
 

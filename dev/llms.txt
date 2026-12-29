@@ -114,7 +114,7 @@
 - [Services](https://Xieyt.github.io/Frappe-Manager/dev/lookup/services/): The containers fmx runs: shared once per machine, and one stack per bench.
 - [Processes and logging](https://Xieyt.github.io/Frappe-Manager/dev/lookup/processes/): What runs inside each container, and where each log lands.
 - [Logs and debugging](https://Xieyt.github.io/Frappe-Manager/dev/lookup/logs/): Where every log lives, what fm.log and fmx logs each show, the access log format, console verbosity, and rotation.
-- [Migrations](https://Xieyt.github.io/Frappe-Manager/dev/lookup/migrations/): The two migration tiers, version tracking, the gate that refuses a stale bench, and what every --on-failure value does.
+- [Migrations](https://Xieyt.github.io/Frappe-Manager/dev/lookup/migrations/): The two migration tiers, version tracking, the gate that refuses a bench with migrations still to apply, and what every --on-failure value does.
 - [Migration history](https://Xieyt.github.io/Frappe-Manager/dev/lookup/migration-history/): What each shipped migration actually changed, version by version.
 - [fmx's own backups](https://Xieyt.github.io/Frappe-Manager/dev/lookup/backups/): Where the config/database snapshots fmx takes before a migration, services migration, or schema-changing deploy land, and how to restore one by hand.
 - [Process locks](https://Xieyt.github.io/Frappe-Manager/dev/lookup/locks/): Which fmx operations block each other on one host, and the exact refusal message each collision prints.

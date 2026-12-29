@@ -19,7 +19,7 @@ Both commands fail to find anything if `FMX_HOME` was set to something other tha
 fmx info mybench
 ```
 
-Returns the bench's URL, apps, deploy history and live service state, and prints every secret in cleartext: the site administrator password, the site's database password, and the basic auth password while a surface is protected. The shared MariaDB root password is not here: `fmx services info` carries it instead, since it belongs to the one database container every bench shares, not to any single bench.
+Returns the bench's URL, apps, deploy history, live service state and a disk table saying what each location holds and what a prune would free, and prints every secret in cleartext: the site administrator password, the site's database password, and the basic auth password while a surface is protected. The shared MariaDB root password is not here: `fmx services info` carries it instead, since it belongs to the one database container every bench shares, not to any single bench.
 
 ```bash
 fmx services info --json --fields benches

@@ -141,15 +141,17 @@ The live event stream behind `--events json` is [Driving fmx from a script → W
 
 ## Rotating bench logs [#rotating-bench-logs]
 
-Frappe does not rotate its own logs, and fmx does not rotate on a schedule.
+Frappe rotates its own logs by size and keeps a fixed number of them. Nothing rotates on a schedule unless you arrange one.
 
 | Option | How |
 |---|---|
 | logrotate (Linux servers, recommended) | OS rotates nightly regardless of fmx. Use `copytruncate`: the processes hold their log files open and will not reopen them, so a plain rename would silently stop the logging |
-| `fmx prune BENCH --only logs` | rotates bench frappe/nginx logs on demand: files over `rotate_logs_over` (10 MB default) gzipped to `<name>.log.<timestamp>.gz` and truncated in place, keeping `keep_log_archives` archives per file |
+| `fmx prune BENCH --only logs` | rotates bench frappe/nginx logs on demand: files over `rotate_logs_over` (10 MB default) gzipped to `<name>.log.<timestamp>.gz` and truncated in place, keeping `keep_log_archives` archives per file. Frappe's own numbered rotations (`<name>.log.1` and up) count against the same retention |
 | `fmx services prune --only logs` | same, for the shared mariadb/nginx-proxy logs |
 
 Thresholds: [`[prune]` config table](/lookup/configuration/global#fm-prune). The two approaches coexist safely: if logrotate already keeps a file small, `fmx prune` finds nothing to do.
+
+Frappe writes its own rotations through Python's rotating log handler, which renames `database.log` to `database.log.1` and shifts the rest up. A prune deletes those beyond `keep_log_archives`; Frappe recreates them as it rolls, skipping any number it finds missing, so the two do not fight. Truncating a live file is safe for the same reason it is safe under logrotate's `copytruncate`: the handler seeks to the end before writing, so an emptied file is written from the start rather than leaving a hole.
 
 ```
 # /etc/logrotate.d/frappe-manager
