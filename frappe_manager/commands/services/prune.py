@@ -32,7 +32,7 @@ from typing import Annotated, Literal
 import typer
 from typer_examples import example
 
-from frappe_manager import CLI_DIR, CLI_SERVICES_DIRECTORY
+from frappe_manager import CLI_DIR, CLI_PROVISION_CACHE_DIRECTORY, CLI_SERVICES_DIRECTORY
 from frappe_manager.commands.arguments import JsonFieldsOption, JsonResultOption, _apply_fields
 from frappe_manager.docker import DockerClient
 from frappe_manager.metadata_manager import FMConfigManager
@@ -70,13 +70,18 @@ def _legacy_services_dirs(backups_root: Path, keep: int) -> list[Path]:
     detail="Shows the full plan (every path) first, then asks. A bare Enter aborts; type y to proceed, or pass --yes.",
 )
 @example("Only sweep leaked run containers", "--only containers")
+@example(
+    "Only empty the bake provisioning cache",
+    "--only cache",
+    detail="Everything in it is re-downloadable; the next bake refetches and recompiles what it needs.",
+)
 def prune_services(
     ctx: typer.Context,
     only: Annotated[
-        Literal["backups", "logs", "containers"] | None,
+        Literal["backups", "logs", "containers", "cache"] | None,
         typer.Option(
             "--only",
-            help="Run only this category: backups, logs, or containers. Default: all three.",
+            help="Run only this category: backups, logs, containers, or cache. Default: all four.",
             show_default=False,
         ),
     ] = None,
@@ -119,9 +124,9 @@ def prune_services(
     fields: JsonFieldsOption = None,
 ):
     """
-    Reclaim the host tier's disk: fmx's own backup sessions, engine-upgrade rollback volumes, the shared services' logs, and leaked run containers
+    Reclaim the host tier's disk: fmx's own backup sessions, engine-upgrade rollback volumes, the shared services' logs, leaked run containers, and the bake provisioning cache
 
-    Plan-first: the full plan (every path that would be touched) is printed, then one confirmation covers it; a bare Enter aborts, --yes skips the question, --dry-run stops after the plan. Covers ~/frappe/backups (migration sessions and services_<date> wholesale backups), engine-upgrade rollback-ladder volumes, the shared services' log files, and `docker compose run` containers a killed CLI left running under the services directory. Retention comes from the \\[prune] table in fm_config.toml; flags override for one run. fm.log is not touched: it rotates itself. A live engine-upgrade rollback marker protects its own session and volumes from this sweep. The bench tier has its own command, fmx prune BENCH.
+    Plan-first: the full plan (every path that would be touched) is printed, then one confirmation covers it; a bare Enter aborts, --yes skips the question, --dry-run stops after the plan. Covers ~/frappe/backups (migration sessions and services_<date> wholesale backups), engine-upgrade rollback-ladder volumes, the shared services' log files, `docker compose run` containers a killed CLI left running under the services directory, and ~/frappe/cache/provision, where every bake keeps the packages it downloaded and the wheels it compiled. That cache has no retention setting and grows with every distinct package version ever built; emptying it costs the next bake a full refetch and recompile. Staging trees under ~/frappe/cache/bake are NOT touched: a bake in flight is working inside one. Retention comes from the \\[prune] table in fm_config.toml; flags override for one run. fm.log is not touched: it rotates itself. A live engine-upgrade rollback marker protects its own session and volumes from this sweep. The bench tier has its own command, fmx prune BENCH.
     """
     output = get_global_output_handler()
     if json_result:
@@ -198,6 +203,17 @@ def prune_services(
         logs_bytes = report_log_plan(output, log_plan, dry_run=True)
         total += logs_bytes
 
+    cache_bytes = 0
+    if only in (None, "cache"):
+        with spinner(output, "Measuring the bake provisioning cache"):
+            cache_bytes = dir_size(CLI_PROVISION_CACHE_DIRECTORY) if CLI_PROVISION_CACHE_DIRECTORY.is_dir() else 0
+        if cache_bytes:
+            blocks.total(output, "Caches", f"would empty the bake provisioning cache ({format_size(cache_bytes)})")
+            blocks.row(output, "empty", CLI_PROVISION_CACHE_DIRECTORY)
+            total += cache_bytes
+        else:
+            blocks.total(output, "Caches", "nothing cached")
+
     leaked_containers: list[str] = []
     if only in (None, "containers"):
         if docker is not None:
@@ -234,6 +250,10 @@ def prune_services(
         plan_payload["categories"].append({"category": "logs", **log_plan_payload(log_plan)})
     if only in (None, "containers"):
         plan_payload["categories"].append({"category": "containers", "stale": leaked_containers})
+    if only in (None, "cache"):
+        plan_payload["categories"].append(
+            {"category": "cache", "path": str(CLI_PROVISION_CACHE_DIRECTORY), "bytes": cache_bytes}
+        )
 
     nothing_to_do = (
         (plan is None or not plan.count)
@@ -241,6 +261,7 @@ def prune_services(
         and (rollback is None or not rollback.stale)
         and (log_plan is None or (not log_plan.rotations and not log_plan.drop_count))
         and not leaked_containers
+        and not cache_bytes
     )
     if dry_run:
         if output.wants_structured_data:
@@ -299,6 +320,23 @@ def prune_services(
             freed, failed = execute_log_prune(log_plan)
         reclaimed += freed + log_plan.rotate_size
         failed_paths += failed
+
+    if cache_bytes:
+        import shutil
+
+        # Emptied, not removed: bake mounts this path into every provisioning container, and a
+        # bind mount of a missing path makes docker create it root-owned, which the container's
+        # unprivileged user then cannot write into.
+        with spinner(output, "Emptying the bake provisioning cache"):
+            for entry in CLI_PROVISION_CACHE_DIRECTORY.iterdir():
+                if entry.is_dir() and not entry.is_symlink():
+                    shutil.rmtree(entry, ignore_errors=True)
+                else:
+                    entry.unlink(missing_ok=True)
+        leftover = dir_size(CLI_PROVISION_CACHE_DIRECTORY)
+        reclaimed += cache_bytes - leftover
+        if leftover:
+            failed_paths.append(CLI_PROVISION_CACHE_DIRECTORY)
 
     for path in failed_paths:
         output.info(f"Could not remove {path}")

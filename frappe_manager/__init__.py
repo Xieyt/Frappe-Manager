@@ -23,6 +23,11 @@ CLI_BENCHES_DIRECTORY = (
     else CLI_LEGACY_BENCHES_DIRECTORY
 )
 CLI_SERVICES_DIRECTORY = CLI_DIR / "services"
+# Package downloads and locally compiled wheels, kept ACROSS bakes. On fm's own filesystem so uv
+# hardlinks instead of copying, and outside every staged tree so neither a bake's cleanup nor the
+# image it packs can see it. Unbounded: `fmx services prune --only cache` is the only thing that
+# empties it.
+CLI_PROVISION_CACHE_DIRECTORY = CLI_DIR / "cache" / "provision"
 CLI_CACHE_PATH = Path.home() / ".cache" / "fm"
 CLI_RECENT_USED_SITES_CACHE_PATH = CLI_CACHE_PATH / "recent_sites.json"
 

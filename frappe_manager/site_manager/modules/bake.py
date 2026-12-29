@@ -27,7 +27,13 @@ from typing import TYPE_CHECKING, cast
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-from frappe_manager import BAKED_LABEL, CLI_DIR, COMMON_SITE_CONFIG_FILE, CONTAINER_BENCH_DIR
+from frappe_manager import (
+    BAKED_LABEL,
+    CLI_DIR,
+    CLI_PROVISION_CACHE_DIRECTORY,
+    COMMON_SITE_CONFIG_FILE,
+    CONTAINER_BENCH_DIR,
+)
 from frappe_manager.docker import DOCKER_LINE_NOISE, DockerClient
 from frappe_manager.exceptions import FrappeManagerException
 from frappe_manager.logger import get_logger
@@ -88,7 +94,7 @@ def _provision_cache_dir() -> Path:
     uv copy every file instead of hard-linking it. Nothing here reaches the image -- it is
     mounted outside the bench, and the staged tree's own `.uv/cache` is emptied before packaging.
     """
-    cache = CLI_DIR / "cache" / "provision"
+    cache = CLI_PROVISION_CACHE_DIRECTORY
     cache.mkdir(parents=True, exist_ok=True)
     return cache
 
