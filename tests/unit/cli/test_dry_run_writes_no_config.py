@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
+PUBLISHED_IMAGE_TAG = "v1.0.0"
 FMX = str(REPO / ".venv" / "bin" / "fmx")
 
 PLANS = [
@@ -38,7 +39,10 @@ def test_a_plan_leaves_no_config_behind(argv, tmp_path):
         text=True,
         timeout=180,
         stdin=subprocess.DEVNULL,
-        env={**os.environ, "FMX_HOME": str(home)},
+        # Without a published tag the callback aborts at the image pull, and a run that never
+        # reached the plan writes no config either: the assertion below would pass on an abort
+        # that proves nothing. fm publishes images for released versions only.
+        env={**os.environ, "FMX_HOME": str(home), "FMX_DOCKER_IMAGE_TAG": PUBLISHED_IMAGE_TAG},
     )
 
     assert not (home / "fm_config.toml").exists()

@@ -12,6 +12,11 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 FMX = str(REPO / ".venv" / "bin" / "fmx")
+# fm derives its image tag from __version__ and publishes images for RELEASED versions only, so
+# a dev build sends the callback to the registry for a tag nobody built. These tests are about
+# what fm says to bad input, not about which images exist: pinning a published tag keeps the
+# preflight off the network, where it failed three CI runs out of four on a dev version.
+PUBLISHED_IMAGE_TAG = "v1.0.0"
 
 
 def _run(argv: list[str], home: Path) -> subprocess.CompletedProcess[str]:
@@ -21,7 +26,7 @@ def _run(argv: list[str], home: Path) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         timeout=120,
-        env={**os.environ, "FMX_HOME": str(home)},
+        env={**os.environ, "FMX_HOME": str(home), "FMX_DOCKER_IMAGE_TAG": PUBLISHED_IMAGE_TAG},
     )
 
 
