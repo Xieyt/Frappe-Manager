@@ -256,13 +256,25 @@ Apps to install. Read by `fmx create --config` and `fmx bake --config`, and buil
 | `shallow_clone` | `true` | clone with `--depth 1` |
 | `subdir_path` | (none) | path inside a monorepo holding the app |
 | `symlink` | `false` | symlink the monorepo subdirectory instead of copying it |
-| `hooks` | (none) | per-app build hooks `before_deps`, `after_deps`, `before_build`, `after_build`, plus a nested `host` table with the same four |
+| `hooks` | (none) | per-app build hooks `before_deps`, `after_deps`, `before_build`, `after_build`, plus a nested `host` table with the same four, and `env` |
 
 ```toml
 [[apps]]
 name = "erpnext"
 repo = "frappe/erpnext"
 ref = "version-15"
+```
+
+`hooks.env` names the environment variables an app's hooks need. Each is read from fmx's own environment and exported into the hook, in the container and on the host alike; a name that is not set stops the build before any hook runs, naming the app and the variable. Without it a container hook sees only `BENCH_PATH`, `APPS` and `APP`, so a variable it reads would expand to an empty string and the build would carry on.
+
+```toml
+[[apps]]
+name = "shop"
+repo = "acme/shop"
+
+[apps.hooks]
+env = ["SHOP_API_URL"]
+before_build = "echo VITE_API=$SHOP_API_URL > frontend/.env"
 ```
 
 Frappe is installed first whether or not it appears here.
