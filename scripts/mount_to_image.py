@@ -258,6 +258,9 @@ def main(argv: list[str] | None = None) -> int:
     bench.bench_config.image = repo
     if args.disable_developer_mode:
         bench.bench_config.developer_mode = False
+        # bench_config alone is fmx's own record; frappe reads common_site_config.json, and the
+        # bench is about to come up on an image that cannot serve developer mode at all.
+        bench.set_common_bench_config({"developer_mode": False})
 
     deployments = bench.bench_config.deployments or Deployments()
     deployments.current = Deployment(
