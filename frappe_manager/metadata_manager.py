@@ -121,7 +121,8 @@ class FMPruneConfig(BaseModel):
     )
     keep_log_archives: int = Field(
         default=3,
-        description="Rotated .gz archives kept per log file by the prune commands.",
+        description="Rotated archives kept per log file by the prune commands: fm's own "
+        "<name>.log.<ts>.gz and Frappe's numbered <name>.log.1 .. .N, which share one retention.",
     )
     rotate_logs_over: str = Field(
         default="10M",

@@ -43,7 +43,8 @@
 # Backup sessions (timestamped dirs under backups/migrations and backups/workers) kept per
 # location by the prune commands. The newest session is never pruned. [default: 3]
 # keep_backup_sessions = ...
-# Rotated .gz archives kept per log file by the prune commands. [default: 3]
+# Rotated archives kept per log file by the prune commands: fm's own <name>.log.<ts>.gz and
+# Frappe's numbered <name>.log.1 .. .N, which share one retention. [default: 3]
 # keep_log_archives = ...
 # Only log files larger than this are rotated (e.g. '500K', '10M', '1G'). [default: '10M']
 # rotate_logs_over = ...
