@@ -1582,14 +1582,17 @@ def test_services_prune_rejects_a_category_that_belongs_to_the_bench_tier():
     assert "backups" in result.output and "containers" in result.output
 
 
-def test_services_info_disk_row_reads_within_retention_when_clean(tmp_path, out, monkeypatch):
-    """The clean wording is FULL (what was counted, against which threshold), so the row
-    reads as a performed check rather than a skipped one."""
+def test_services_info_disk_rows_report_every_location_when_clean(tmp_path, out, monkeypatch):
+    """Every location gets a row whether or not it has work, so a clean row reads as a check
+    performed rather than one skipped -- and no row claims anything to reclaim."""
     h = ServicesInfoHarness(tmp_path)
 
     card = h.run(monkeypatch)
 
-    assert card.facts["status"] == "[fm.muted]within retention (0 backup session(s) kept, logs under 10.0 MB)[/fm.muted]"
+    assert set(card.facts) >= {"what", "db backups", "mariadb log", "proxy log"}
+    assert "fmx services prune" not in "".join(card.facts.values())
+    for label in ("db backups", "mariadb log", "proxy log"):
+        assert "-" in card.facts[label]
 
 
 def test_services_info_disk_row_points_at_prune_when_beyond_retention(tmp_path, out, monkeypatch):
@@ -1613,10 +1616,12 @@ def test_services_info_disk_row_points_at_prune_when_beyond_retention(tmp_path, 
 
     card = h.run(monkeypatch)
 
-    status = card.facts["status"]
-    assert "2 backup session(s) beyond keep 3" in status
-    assert "1 log(s) over 10.0 MB" in status
-    assert "[fm.info]fmx services prune[/fm.info]" in status
+    assert "2 taken before upgrades" not in card.facts["db backups"]
+    assert "5 taken before upgrades" in card.facts["db backups"]
+    assert "1.0 KB" in card.facts["db backups"]
+    assert "access.log compressed" in card.facts["proxy log"]
+    assert "~11.0 MB" in card.facts["proxy log"]
+    assert "[fm.info]fmx services prune[/fm.info]" in card.facts[""]
     # A status row never mutates: everything is still there.
     assert len(list(sessions.iterdir())) == 5
     assert (logs / "access.log").stat().st_size == 11 * 1024 * 1024

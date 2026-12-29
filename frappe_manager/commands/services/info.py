@@ -258,21 +258,24 @@ def info(ctx: typer.Context, json_result: JsonResultOption = False, fields: Json
     # CLI_MIGARATIONS_DIR read as a module attribute: the test suite repoints it away from
     # the developer's real ~/frappe/backups (see tests/conftest.py).
     from frappe_manager.migration_manager import backup_manager
-    from frappe_manager.utils.prune import parse_size, summarize_disk_status
+    from frappe_manager.utils.prune import disk_rows_as_facts, parse_size, summarize_disk_rows
 
     prune_cfg = ctx.obj["fm_config_manager"].prune
-    summary, actionable = summarize_disk_status(
+    rows, actionable = summarize_disk_rows(
         session_roots=[backup_manager.CLI_MIGARATIONS_DIR / "migrations"],
-        log_dirs=[services_manager.path / "mariadb" / "logs", services_manager.path / "nginx-proxy" / "logs"],
+        log_dirs=[
+            ("mariadb log", services_manager.path / "mariadb" / "logs"),
+            ("proxy log", services_manager.path / "nginx-proxy" / "logs"),
+        ],
         keep_sessions=prune_cfg.keep_backup_sessions,
         keep_archives=prune_cfg.keep_log_archives,
         over_bytes=parse_size(prune_cfg.rotate_logs_over),
     )
     card.section("disk")
+    for label, value in disk_rows_as_facts(rows):
+        card.fact(label, value)
     if actionable:
-        card.fact("status", f"{summary}  [fm.info]fmx services prune[/fm.info]")
-    else:
-        card.fact("status", f"[fm.muted]{summary}[/fm.muted]")
+        card.fact("", "[fm.info]fmx services prune[/fm.info]")
 
     # `wants_structured_data` (JSONOutputHandler, and --json through the logging wrapper) asks
     # for facts instead of the card: a memory-address repr otherwise, since a rich Group/Table

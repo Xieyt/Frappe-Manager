@@ -308,41 +308,120 @@ def host_prune_settings():
         return FMPruneConfig()
 
 
-def summarize_disk_status(
+@dataclass
+class DiskRow:
+    """``have``/``reclaim`` of ``None`` render as a dash: the releases row counts images, whose
+    bytes only docker knows, and an info card may never call docker."""
+
+    label: str
+    have: int | None
+    reclaim: int | None
+    limit: str
+    detail: str
+    approximate: bool = False
+
+
+def _log_dir_bytes(log_dir: Path) -> int:
+    """Everything in the directory, including archives fm did not write. An operator reading
+    `have` is asking what the directory costs, not what fm takes credit for."""
+    return dir_size(log_dir) if log_dir.is_dir() else 0
+
+
+def summarize_disk_rows(
     *,
     session_roots: list[Path],
-    log_dirs: list[Path],
+    log_dirs: list[tuple[str, Path]],
     keep_sessions: int,
     keep_archives: int,
     over_bytes: int,
     releases_beyond: int = 0,
-) -> tuple[str, bool]:
-    """``(plain-text summary, actionable)`` for the info cards' `disk` row.
+) -> tuple[list[DiskRow], bool]:
+    """``(rows, actionable)`` for the info cards' `disk` section, shaped like `docker system df`:
+    what the directory holds against what a prune would free.
 
-    Pure stats and globs -- no docker, no deletion, cheap enough for every `fm info`.
-    The clean wording is deliberately FULL (what was counted, against which threshold),
-    so "within retention" reads as a performed check rather than a skipped one. The
-    caller appends the command name and applies markup.
+    Pure stats and globs -- no docker, no deletion, cheap enough for every `fm info`. Every row
+    is emitted whether or not it has work, so a clean row reads as a check performed rather than
+    one skipped. The caller labels the log directories and appends the command.
     """
+    rows: list[DiskRow] = []
+
+    backups_have = 0
     stale_count = 0
     stale_size = 0
     kept = 0
     for root in session_roots:
         plan = plan_session_prune(root, keep_sessions)
+        backups_have += dir_size(root) if root.is_dir() else 0
         stale_count += plan.count
         stale_size += plan.size
         kept += plan.kept
 
-    log_plan = plan_log_prune(log_dirs, over_bytes, keep_archives)
+    total = kept + stale_count
+    rows.append(
+        DiskRow(
+            label="db backups",
+            have=backups_have,
+            reclaim=stale_size or None,
+            limit=f"{keep_sessions} kept",
+            detail=f"{total} taken before upgrades",
+        )
+    )
 
-    parts: list[str] = []
+    for label, log_dir in log_dirs:
+        plan = plan_log_prune([log_dir], over_bytes, keep_archives)
+        biggest = max((p for p in log_dir.glob("*.log") if p.is_file()), key=lambda p: p.stat().st_size, default=None)
+        # A rotation gzips the live file and truncates it in place, so its bytes shrink rather
+        # than vanish -- `execute_log_prune` deliberately counts none of them, since a failed
+        # unlink must not read as space back. The row still shows them, flagged approximate: a
+        # 619 MB log dir whose reclaim column reads "-" tells an operator not to bother, when a
+        # prune would in fact return most of it.
+        if plan.rotations:
+            detail = (
+                f"{plan.rotations[0].path.name} compressed"
+                if len(plan.rotations) == 1
+                else f"{len(plan.rotations)} files compressed"
+            )
+        elif biggest:
+            detail = f"{biggest.name} biggest"
+        else:
+            detail = "no log files"
+        rows.append(
+            DiskRow(
+                label=label,
+                have=_log_dir_bytes(log_dir),
+                reclaim=(plan.drop_size + plan.rotate_size) or None,
+                limit=format_size(over_bytes),
+                detail=detail,
+                approximate=bool(plan.rotations),
+            )
+        )
+
     if releases_beyond:
-        parts.append(f"{releases_beyond} release(s) beyond keep")
-    if stale_count:
-        parts.append(f"{stale_count} backup session(s) beyond keep {keep_sessions} ({format_size(stale_size)})")
-    if log_plan.rotations:
-        parts.append(f"{len(log_plan.rotations)} log(s) over {format_size(over_bytes)} ({format_size(log_plan.rotate_size)})")
+        rows.append(
+            DiskRow(label="releases", have=None, reclaim=None, limit="", detail=f"{releases_beyond} beyond keep")
+        )
 
-    if parts:
-        return " · ".join(parts), True
-    return f"within retention ({kept} backup session(s) kept, logs under {format_size(over_bytes)})", False
+    return rows, any(row.reclaim for row in rows) or bool(releases_beyond)
+
+
+_HAVE_COL = 9
+_RECLAIM_COL = 11
+_LIMIT_COL = 10
+
+
+def disk_rows_as_facts(rows: list[DiskRow]) -> list[tuple[str, str]]:
+    """``(label, value)`` pairs for a card's `disk` section. Columns are padded to the widest
+    size `format_size` can print rather than to the widest value present, so two benches on the
+    same screen line up instead of each sizing its own columns."""
+    header = f"{'have':>{_HAVE_COL}}{'reclaim':>{_RECLAIM_COL}}{'limit':>{_LIMIT_COL}}"
+    facts = [("what", f"[fm.muted]{header}[/fm.muted]")]
+    for row in rows:
+        have = format_size(row.have) if row.have is not None else "-"
+        if row.reclaim:
+            size = ("~" if row.approximate else "") + format_size(row.reclaim)
+            reclaim = f"[fm.warn]{size:>{_RECLAIM_COL}}[/fm.warn]"
+        else:
+            reclaim = f"[fm.muted]{'-':>{_RECLAIM_COL}}[/fm.muted]"
+        limit = f"[fm.muted]{row.limit:>{_LIMIT_COL}}[/fm.muted]"
+        facts.append((row.label, f"{have:>{_HAVE_COL}}{reclaim}{limit}  [fm.muted]{row.detail}[/fm.muted]"))
+    return facts

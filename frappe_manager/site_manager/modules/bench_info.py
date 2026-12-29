@@ -1249,7 +1249,12 @@ class BenchInfo:
             if running_bench_admin_tools:
                 card.fact("tools", dots(running_bench_admin_tools))
 
-        from frappe_manager.utils.prune import host_prune_settings, parse_size, summarize_disk_status
+        from frappe_manager.utils.prune import (
+            disk_rows_as_facts,
+            host_prune_settings,
+            parse_size,
+            summarize_disk_rows,
+        )
 
         host_prune = host_prune_settings()
         bench_prune = config.prune
@@ -1263,11 +1268,11 @@ class BenchInfo:
             keep_releases = config.switch.keep_releases if config.switch else 7
             releases_beyond = max(0, len(config.deployments.history) - keep_releases)
 
-        summary, actionable = summarize_disk_status(
+        rows, actionable = summarize_disk_rows(
             session_roots=[self.bench_path / "backups" / "migrations", self.bench_path / "backups" / "workers"],
             log_dirs=[
-                self.bench_path / "workspace" / "frappe-bench" / "logs",
-                self.bench_path / "configs" / "nginx" / "logs",
+                ("bench log", self.bench_path / "workspace" / "frappe-bench" / "logs"),
+                ("nginx log", self.bench_path / "configs" / "nginx" / "logs"),
             ],
             keep_sessions=int(_setting("keep_backup_sessions")),
             keep_archives=int(_setting("keep_log_archives")),
@@ -1275,10 +1280,10 @@ class BenchInfo:
             releases_beyond=releases_beyond,
         )
         card.section("disk")
+        for label, value in disk_rows_as_facts(rows):
+            card.fact(label, value)
         if actionable:
-            card.fact("status", f"{summary}  [fm.info]fmx prune {self.bench_name}[/fm.info]")
-        else:
-            card.fact("status", f"[fm.muted]{summary}[/fm.muted]")
+            card.fact("", f"[fm.info]fmx prune {self.bench_name}[/fm.info]")
 
         # `wants_structured_data` (JSONOutputHandler, and the --json flag through the logging
         # wrapper) asks for facts instead of the card: a memory-address repr otherwise, since
