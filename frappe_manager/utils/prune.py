@@ -225,9 +225,21 @@ class LogPrune:
         return [*self.archives_to_drop, *(a for r in self.rotations for a in r.archives_to_drop)]
 
 
+# Frappe logs through `logging.handlers.RotatingFileHandler` (frappe/utils/logger.py), which
+# rolls `database.log` to `database.log.1 .. .N` with no compression and no date. Those are
+# archives of the same file by any reading, but they match neither `*.log` nor fm's own
+# `<name>.<ts>.gz`, so a bench accumulated them unseen: 165 MB against 42 MB of live logs on
+# one measured host, with `fmx prune` reporting nothing to do.
+_NUMBERED_ROTATION = re.compile(r"\.[0-9]+$")
+
+
 def _archives_of(log_file: Path) -> list[Path]:
-    """This file's rotation archives, newest first by mtime."""
-    archives = list(log_file.parent.glob(f"{log_file.name}.*.gz"))
+    """This file's rotation archives, fm's own and Frappe's, newest first by mtime."""
+    archives = [
+        p
+        for p in log_file.parent.glob(f"{log_file.name}.*")
+        if p.is_file() and (p.name.endswith(".gz") or _NUMBERED_ROTATION.search(p.name))
+    ]
     archives.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     return archives
 
@@ -321,10 +333,23 @@ class DiskRow:
     approximate: bool = False
 
 
-def _log_dir_bytes(log_dir: Path) -> int:
-    """Everything in the directory, including archives fm did not write. An operator reading
-    `have` is asking what the directory costs, not what fm takes credit for."""
-    return dir_size(log_dir) if log_dir.is_dir() else 0
+def managed_log_bytes(log_dir: Path) -> tuple[int, int, int]:
+    """``(live bytes, archive bytes, unmanaged bytes)`` for one log directory.
+
+    `have` must be comparable to `reclaim` on the same row, so it counts only what a prune can
+    act on: the `*.log` files and their archives. Anything else in the directory is reported
+    separately rather than folded into a total that implies fm could free it.
+    """
+    if not log_dir.is_dir():
+        return 0, 0, 0
+    live = archived = 0
+    for log_file in log_dir.glob("*.log"):
+        if log_file.is_symlink() or not log_file.is_file():
+            continue
+        live += log_file.stat().st_size
+        archived += sum(a.stat().st_size for a in _archives_of(log_file))
+    unmanaged = dir_size(log_dir) - live - archived
+    return live, archived, max(unmanaged, 0)
 
 
 def summarize_disk_rows(
@@ -368,8 +393,11 @@ def summarize_disk_rows(
         )
     )
 
+    unmanaged_total = 0
     for label, log_dir in log_dirs:
         plan = plan_log_prune([log_dir], over_bytes, keep_archives)
+        live, archived, unmanaged = managed_log_bytes(log_dir)
+        unmanaged_total += unmanaged
         # Zero-byte files are not candidates for "biggest": a bench that has started but logged
         # nothing has a dozen of them, and naming an arbitrary one reads as a finding.
         sized = [p for p in log_dir.glob("*.log") if p.is_file() and p.stat().st_size]
@@ -383,7 +411,7 @@ def summarize_disk_rows(
             detail = (
                 f"{plan.rotations[0].path.name} compressed"
                 if len(plan.rotations) == 1
-                else f"{len(plan.rotations)} files compressed"
+                else f"{len(plan.rotations)} compressed"
             )
         elif plan.drop_count:
             # Archives gzip to a fraction of the text they hold, so this row's `have` stays
@@ -392,17 +420,31 @@ def summarize_disk_rows(
             noun = "archive" if plan.drop_count == 1 else "archives"
             detail = f"{plan.drop_count} old {noun}"
         elif biggest:
-            detail = f"{biggest.name} biggest"
+            detail = f"biggest {format_size(biggest.stat().st_size)}"
         else:
             detail = "no log files"
+        if sized:
+            detail = f"{len(sized)} {'file' if len(sized) == 1 else 'files'}, {detail}"
         rows.append(
             DiskRow(
                 label=label,
-                have=_log_dir_bytes(log_dir),
+                have=live + archived,
                 reclaim=(plan.drop_size + plan.rotate_size) or None,
-                limit=format_size(over_bytes),
+                limit=f"{format_size(over_bytes)}/file",
                 detail=detail,
                 approximate=bool(plan.rotations),
+            )
+        )
+
+    # A stray byte or two is not a disk concern, and a row for it reads as a finding.
+    if unmanaged_total >= 1024 * 1024:
+        rows.append(
+            DiskRow(
+                label="not managed",
+                have=unmanaged_total,
+                reclaim=None,
+                limit="",
+                detail="in the log dirs, left alone",
             )
         )
 
@@ -424,7 +466,7 @@ def summarize_disk_rows(
 
 _HAVE_COL = 9
 _RECLAIM_COL = 11
-_LIMIT_COL = 10
+_LIMIT_COL = 14
 
 
 def disk_rows_as_facts(rows: list[DiskRow]) -> list[tuple[str, str]]:

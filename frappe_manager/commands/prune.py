@@ -133,7 +133,10 @@ def report_log_plan(output, plan: LogPrune, dry_run: bool) -> int:
             blocks.row(output, "drop", old)
     for old in plan.archives_to_drop:
         blocks.row(output, "drop", old)
-    return plan.rotate_size
+    # Both halves, matching what the run itself reports (`freed + rotate_size` below): a plan
+    # that omitted the dropped archives told an operator ~41 MB where the run freed ~142 MB,
+    # and the gap grows with every numbered rotation Frappe leaves behind.
+    return plan.rotate_size + plan.drop_size
 
 
 def session_plan_rows(plans: list[SessionPrune]) -> list[dict]:
@@ -155,7 +158,7 @@ def log_plan_payload(plan: LogPrune) -> dict:
             for r in plan.rotations
         ],
         "archives_to_drop": [str(a) for a in plan.archives_to_drop],
-        "bytes": plan.rotate_size,
+        "bytes": plan.rotate_size + plan.drop_size,
     }
 
 
