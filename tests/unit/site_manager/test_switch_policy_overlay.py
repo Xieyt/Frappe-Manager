@@ -83,3 +83,19 @@ def test_no_overlay_is_a_no_op(bench_config):
 
     assert apply_policy_overlays(bench_config, []) == []
     assert bench_config.read_text() == before
+
+
+def test_a_policy_longer_than_a_filename_is_still_inline_toml(bench_config):
+    """A real policy carries comments and several keys, which is past what a filename may be:
+    the filesystem answers "name too long" rather than "no such file", and that is not an
+    unreadable file."""
+    overlay = (
+        "# " + "why this bench keeps two images " * 12 + "\n"
+        '[switch]\nkeep_releases = 2\n\n[switch.site_config]\nkey_path = "/workspace/frappe-bench/config/key"\n'
+    )
+    assert len(overlay) > 255
+
+    assert apply_policy_overlays(bench_config, [overlay]) == [
+        "keep_releases 7 → 2",
+        "site_config.key_path unset → /workspace/frappe-bench/config/key",
+    ]

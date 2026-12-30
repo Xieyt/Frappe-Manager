@@ -12,6 +12,7 @@ Secrets should be written as ``${ENV_VAR}`` refs (resolved at use-time by the
 registry layer), so they never land resolved in the file.
 """
 
+import errno
 from pathlib import Path
 
 import tomlkit
@@ -51,6 +52,13 @@ def resolve_source(value: str) -> str:
         if candidate.is_file():
             return candidate.read_text()
     except OSError as e:
+        # Inline TOML is not a filename the filesystem can even judge: a component over NAME_MAX
+        # (255 on Linux) answers ENAMETOOLONG rather than "no such file", and a `key = "a/b"` line
+        # makes a non-directory a parent (ENOTDIR). Both mean "not a path", so they fall through
+        # to inline; reporting them as an unreadable file quoted the whole overlay back as a
+        # filename, which is what a policy longer than one line did on its first real deploy.
+        if e.errno in {errno.ENAMETOOLONG, errno.ENOTDIR, errno.EINVAL}:
+            return value
         # A file that EXISTS and cannot be read is not a missing file. Swallowing this sent the
         # caller down the inline-TOML path, whose error then said "--config file not found" about
         # a path that is right there, pointing the operator at the name instead of at its mode.
