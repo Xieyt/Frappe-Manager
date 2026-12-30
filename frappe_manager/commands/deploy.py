@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 import typer
 from typer_examples import example
 
+from frappe_manager import CLI_BENCH_CONFIG_FILE_NAME
 from frappe_manager.commands.arguments import (
     JsonFieldsOption,
     JsonResultOption,

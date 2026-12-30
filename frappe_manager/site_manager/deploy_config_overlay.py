@@ -188,8 +188,7 @@ def merge_overlays(base_toml: str, configs: list[str]) -> str:
             raise ConfigOverlayError(f"--config value ({value!r}) produced an invalid bench config: {e}") from e
         if introduced:
             raise ConfigOverlayError(
-                f"--config value ({value!r}) has unrecognised key(s) {', '.join(introduced)}; "
-                "check for a typo."
+                f"--config value ({value!r}) has unrecognised key(s) {', '.join(introduced)}; check for a typo."
             )
     return tomlkit.dumps(doc)
 
