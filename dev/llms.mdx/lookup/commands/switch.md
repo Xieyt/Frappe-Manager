@@ -153,6 +153,10 @@ Force or disable the rolling web swap; the default is automatic whenever the ove
 Accept a parked (unfinished) switch as final: clears the mark, drops the maintenance page, and resumes job processing. Decides what happens rather than confirming it, so it is its own flag, not --yes; takes no image and no --previous.
 </Option>
 
+<Option flag="--config" placeholder="PATH">
+Deploy policy to merge into this bench's config before deploying: a TOML file path or inline TOML, holding \[switch] keys only. Repeatable, later wins. The merge is persisted, so 'fmx info' afterwards shows what the deploy actually used. Keep it in the app repo beside the CI that deploys, so a rebuilt bench converges instead of silently starting on defaults.
+</Option>
+
 <Option flag="--json" default="false">
 Emit this command's result as JSON on clean stdout.
 </Option>
