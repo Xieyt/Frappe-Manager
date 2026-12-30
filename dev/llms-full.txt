@@ -8059,7 +8059,7 @@ $ fmx services COMMAND [ARGS]...
 | [`fmx services restart`](#fmx-services-restart) | Restart the global services shared by every bench |
 | [`fmx services shell`](#fmx-services-shell) | Open a bash shell in one of the global service containers |
 | [`fmx services ports`](#fmx-services-ports) | Publish the global proxy on different host ports, so fmx can share a machine with another web server |
-| [`fmx services prune`](#fmx-services-prune) | Reclaim the host tier's disk: fmx's own backup sessions, engine-upgrade rollback volumes, the shared services' logs, and leaked run containers |
+| [`fmx services prune`](#fmx-services-prune) | Reclaim the host tier's disk: fmx's own backup sessions, engine-upgrade rollback volumes, the shared services' logs, leaked run containers, and the bake provisioning cache |
 | [`fmx services trusted-proxies`](#fmx-services-trusted-proxies) | Which proxies in front of fmx may speak for the client. |
 
 ## `fmx services info` [#fmx-services-info]
@@ -8360,9 +8360,9 @@ fmx services ports --http 80 --https 443
 $ fmx services prune [OPTIONS]
 ```
 
-Reclaim the host tier's disk: fmx's own backup sessions, engine-upgrade rollback volumes, the shared services' logs, and leaked run containers
+Reclaim the host tier's disk: fmx's own backup sessions, engine-upgrade rollback volumes, the shared services' logs, leaked run containers, and the bake provisioning cache
 
-Plan-first: the full plan (every path that would be touched) is printed, then one confirmation covers it; a bare Enter aborts, --yes skips the question, --dry-run stops after the plan. Covers ~/frappe/backups (migration sessions and services_&lt;date> wholesale backups), engine-upgrade rollback-ladder volumes, the shared services' log files, and `docker compose run` containers a killed CLI left running under the services directory. Retention comes from the \[prune] table in fm_config.toml; flags override for one run. fm.log is not touched: it rotates itself. A live engine-upgrade rollback marker protects its own session and volumes from this sweep. The bench tier has its own command, fmx prune BENCH.
+Plan-first: the full plan (every path that would be touched) is printed, then one confirmation covers it; a bare Enter aborts, --yes skips the question, --dry-run stops after the plan. Covers ~/frappe/backups (migration sessions and services_&lt;date> wholesale backups), engine-upgrade rollback-ladder volumes, the shared services' log files, `docker compose run` containers a killed CLI left running under the services directory, and ~/frappe/cache/provision, where every bake keeps the packages it downloaded and the wheels it compiled. That cache has no retention setting and grows with every distinct package version ever built; emptying it costs the next bake a full refetch and recompile. Staging trees under ~/frappe/cache/bake are NOT touched: a bake in flight is working inside one. Retention comes from the \[prune] table in fm_config.toml; flags override for one run. fm.log is not touched: it rotates itself. A live engine-upgrade rollback marker protects its own session and volumes from this sweep. The bench tier has its own command, fmx prune BENCH.
 
 ### Examples [#examples_7]
 
@@ -8386,9 +8386,17 @@ fmx services prune
 fmx services prune --only containers
 ```
 
+#### Only empty the bake provisioning cache [#only-empty-the-bake-provisioning-cache]
+
+Everything in it is re-downloadable; the next bake refetches and recompiles what it needs.
+
+```bash
+fmx services prune --only cache
+```
+
 ### Options [#options_5]
 
-`--only` [backups|logs|containers]
+`--only` [backups|logs|containers|cache]
 `--keep-backups` N
 `--keep-logs` N
 `--rotate-over` SIZE
@@ -12319,6 +12327,8 @@ This is the 1.1.0 cycle.
 
 - **action:** `switch-config` passes that policy from CI: paths to TOML files in the checked-out repo, one per line, later winning. Each is sent as inline TOML, so the target host needs no copy placed before the run and nothing cleaned up after one that dies
 - **switch:** `fmx switch --config` takes a deploy policy — a TOML file or inline TOML holding `[switch]` keys — and merges it into the bench's own config before deploying, so the settings a deploy needs can live in the app repo beside the CI that deploys instead of being typed onto each host by hand. The merge is persisted, so `fmx info` afterwards reports what the deploy actually used rather than what CI passed for one run, and the command names each key it moved. Repeatable, later wins key by key, so a per-bench file states only its differences from a shared one. Nothing outside `[switch]` may move: a deploy's image and apps come from the bake, and an overlay able to set them here would leave the image built and the image deployed disagreeing with nothing recording which won. A rebuilt bench that silently starts on defaults is the failure this closes — one bench came back from a conversion keeping seven images on a disk with room for four, and with a five-minute migrate budget where it needs twenty
+- **bake:** a baked image carries one layer per app instead of one for the whole bench, so a deploy that changes one app moves only that app's bytes. A layer is addressed by its own contents, so the apps nobody touched are skipped on the push, on the download and on the unpack -- and the unpack is where the time was: measured on a real ten-app pipeline, pulling the image onto the server took 571 seconds of a 22-minute run, of which 56 were the download and the rest was one 7.8 GB layer being written out, at 870 files a second across 434,173 files. Installing and compiling, by comparison, is four minutes of that run. Staged files are also stamped with one fixed modification time, because a layer's identity includes each file's time and every bake clones fresh, so without it an unchanged app would still get a new layer on every build. Provisioning now keeps its downloads and compiled wheels in a cache of its own, outside the staged tree, which survives between bakes: without one, a package with no wheel for this Python is rebuilt from source every time and never produces the same binary twice (measured -- through a cache, the same binary both times). An app's git history, its built frontend and its install record each get a layer of their own, because none of the three is reproducible, and each was re-stamping a gigabyte-scale layer on its own.
+- **services prune:** `fmx services prune` counts and empties the bake provisioning cache, as a fourth category beside backups, logs and containers, with `--only cache` for it alone. The cache is deliberately outside every staged tree, which is what lets it survive a bake -- and also what puts it beyond anything a bake cleans up: it has no retention setting and grows with each distinct package version ever built, so without this it was a folder that only ever got bigger. It lands on the host tier rather than `fmx prune BENCH` because one cache serves every bench. The directory is emptied, not removed, since bake bind-mounts that path and docker recreates a missing one root-owned, which the provisioning container's unprivileged user cannot then write into. Staging trees under the same parent are left alone: a bake in flight is working inside one.
 - **ssl:** `fmx ssl schedule enable` schedules certificate renewal, so a certificate fmx issued does not quietly expire ninety days later on a host where nobody wrote a cron job. It writes one crontab entry running `fmx ssl renew all` twice a day, twelve hours apart, at a random minute so a thousand fmx hosts do not reach Let's Encrypt together; a second entry covers external domains, and is written only when the host has any. `--at HH:MM` picks the hour and `--dry-run` prints the entry without writing it. `fmx ssl schedule status` reads the crontab itself rather than fmx's own config, so an entry edited by hand is reported as it actually is, and says `command missing` rather than `enabled` when the recorded binary has moved — the silent 3am failure the absolute path exists to prevent. `fmx ssl schedule disable` removes what fmx wrote, and names rather than removes a renewal line somebody added by hand. `fmx ssl add` offers to schedule renewal at the moment it issues a real certificate, and says nothing for an imported or development one, which fmx never renews
 - **ssl:** `fmx ssl schedule enable external` and `disable external` act on the external-domain entry alone, so the two halves can run on their own clocks without either being half-configured by accident
 - **ssl:** the scheduled entry carries a `PATH` reaching the `docker` binary. cron runs with `/usr/bin:/bin`, and Docker Desktop installs `/usr/local/bin/docker`, so without it the nightly renewal failed on macOS with "No such file or directory: 'docker'" -- found by running the entry under an empty environment rather than from a shell that had already found docker

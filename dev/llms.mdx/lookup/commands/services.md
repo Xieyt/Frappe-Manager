@@ -17,7 +17,7 @@ $ fmx services COMMAND [ARGS]...
 | [`fmx services restart`](#fmx-services-restart) | Restart the global services shared by every bench |
 | [`fmx services shell`](#fmx-services-shell) | Open a bash shell in one of the global service containers |
 | [`fmx services ports`](#fmx-services-ports) | Publish the global proxy on different host ports, so fmx can share a machine with another web server |
-| [`fmx services prune`](#fmx-services-prune) | Reclaim the host tier's disk: fmx's own backup sessions, engine-upgrade rollback volumes, the shared services' logs, and leaked run containers |
+| [`fmx services prune`](#fmx-services-prune) | Reclaim the host tier's disk: fmx's own backup sessions, engine-upgrade rollback volumes, the shared services' logs, leaked run containers, and the bake provisioning cache |
 | [`fmx services trusted-proxies`](#fmx-services-trusted-proxies) | Which proxies in front of fmx may speak for the client. |
 
 ## `fmx services info` [#fmx-services-info]
@@ -396,9 +396,9 @@ Keys to keep in the --json result, comma-separated or repeated, e.g. --fields na
 $ fmx services prune [OPTIONS]
 ```
 
-Reclaim the host tier's disk: fmx's own backup sessions, engine-upgrade rollback volumes, the shared services' logs, and leaked run containers
+Reclaim the host tier's disk: fmx's own backup sessions, engine-upgrade rollback volumes, the shared services' logs, leaked run containers, and the bake provisioning cache
 
-Plan-first: the full plan (every path that would be touched) is printed, then one confirmation covers it; a bare Enter aborts, --yes skips the question, --dry-run stops after the plan. Covers ~/frappe/backups (migration sessions and services_&lt;date> wholesale backups), engine-upgrade rollback-ladder volumes, the shared services' log files, and `docker compose run` containers a killed CLI left running under the services directory. Retention comes from the \[prune] table in fm_config.toml; flags override for one run. fm.log is not touched: it rotates itself. A live engine-upgrade rollback marker protects its own session and volumes from this sweep. The bench tier has its own command, fmx prune BENCH.
+Plan-first: the full plan (every path that would be touched) is printed, then one confirmation covers it; a bare Enter aborts, --yes skips the question, --dry-run stops after the plan. Covers ~/frappe/backups (migration sessions and services_&lt;date> wholesale backups), engine-upgrade rollback-ladder volumes, the shared services' log files, `docker compose run` containers a killed CLI left running under the services directory, and ~/frappe/cache/provision, where every bake keeps the packages it downloaded and the wheels it compiled. That cache has no retention setting and grows with every distinct package version ever built; emptying it costs the next bake a full refetch and recompile. Staging trees under ~/frappe/cache/bake are NOT touched: a bake in flight is working inside one. Retention comes from the \[prune] table in fm_config.toml; flags override for one run. fm.log is not touched: it rotates itself. A live engine-upgrade rollback marker protects its own session and volumes from this sweep. The bench tier has its own command, fmx prune BENCH.
 
 ### Examples [#examples_7]
 
@@ -422,11 +422,19 @@ fmx services prune
 fmx services prune --only containers
 ```
 
+#### Only empty the bake provisioning cache [#only-empty-the-bake-provisioning-cache]
+
+Everything in it is re-downloadable; the next bake refetches and recompiles what it needs.
+
+```bash
+fmx services prune --only cache
+```
+
 ### Options [#options_5]
 
 <OptionList>
-<Option flag="--only" placeholder="[backups|logs|containers]">
-Run only this category: backups, logs, or containers. Default: all three.
+<Option flag="--only" placeholder="[backups|logs|containers|cache]">
+Run only this category: backups, logs, containers, or cache. Default: all four.
 </Option>
 
 <Option flag="--keep-backups" placeholder="N">
