@@ -392,6 +392,7 @@
 
 ["switch"]
 "--allow-backward-migrate" = { class = "unit", test = "tests/unit/commands/test_update_and_deploy_contract.py" }
+"--config" = { class = "unit", test = "tests/unit/site_manager/test_switch_policy_overlay.py" }
 "--dismiss" = { class = "both", test = "tests/unit/commands/test_update_and_deploy_contract.py", case = "scripts/e2e/matrix/cases/s_restart_deploy.sh:S5" }
 "--drain" = { class = "unit", owner = "missing" }
 "--fields" = { class = "unit", owner = "missing" }

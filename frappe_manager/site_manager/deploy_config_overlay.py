@@ -194,6 +194,57 @@ def merge_overlays(base_toml: str, configs: list[str]) -> str:
     return tomlkit.dumps(doc)
 
 
+def _flatten(table: object, prefix: str = "") -> dict[str, object]:
+    """Every scalar in a nested table, keyed by its dotted path."""
+    out: dict[str, object] = {}
+    if not isinstance(table, dict):
+        return out
+    for key, value in table.items():
+        if isinstance(value, dict):
+            out.update(_flatten(value, f"{prefix}{key}."))
+        else:
+            out[f"{prefix}{key}"] = value
+    return out
+
+
+def apply_policy_overlays(bench_config_path: Path, configs: list[str]) -> list[str]:
+    """Merge deploy-policy overlays into ``bench_config_path``; return one line per changed key.
+
+    Only `[switch]` may move. A deploy's image and apps come from the bake, so an overlay that
+    could set them here would make the built image and the deployed one disagree with nothing
+    recording which won; the refusal compares the merged document against the base rather than
+    the overlay's own keys, so re-setting an existing top-level key is caught too.
+    """
+    if not configs:
+        return []
+    if not bench_config_path.is_file():
+        raise ConfigOverlayError(f"Bench config not found for --config overlay: {bench_config_path}")
+    base_text = bench_config_path.read_text()
+    merged_text = merge_overlays(base_text, configs)
+    base = tomlkit.parse(base_text).unwrap()
+    merged = tomlkit.parse(merged_text).unwrap()
+
+    stray = sorted(k for k in merged if k != "switch" and merged[k] != base.get(k))
+    if stray:
+        raise ConfigOverlayError(
+            f"--config may only set \\[switch] keys here, not {', '.join(stray)}.",
+            suggestions=[
+                "Move build-time keys to the bake's --config",
+                "Deploy policy is [switch], [switch.site_config] and [switch.common_site_config]",
+            ],
+        )
+
+    before, after = _flatten(base.get("switch")), _flatten(merged.get("switch"))
+    changes = [
+        f"{key} {before.get(key, 'unset')} \u2192 {after[key]}"
+        for key in after
+        if key not in before or before[key] != after[key]
+    ]
+    if changes:
+        toml_document.save_text(bench_config_path, merged_text)
+    return changes
+
+
 def apply_config_overlays(bench_config_path: Path, configs: list[str]) -> None:
     """Merge each ``--config`` overlay into ``bench_config_path`` in order (persisted)."""
     if not configs:

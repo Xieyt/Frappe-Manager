@@ -13,6 +13,7 @@ from frappe_manager.commands.arguments import (
 from frappe_manager.docker import DockerException
 from frappe_manager.output_manager import blocks, get_global_output_handler, spinner
 from frappe_manager.site_manager.bench_config import BenchRuntime, SwitchConfig
+from frappe_manager.site_manager.deploy_config_overlay import ConfigOverlayError, apply_policy_overlays
 from frappe_manager.site_manager.modules.deploy_orchestrator import (
     DeployError,
     DeployOrchestrator,
@@ -505,6 +506,15 @@ def switch(
             help="Accept a parked (unfinished) switch as final: clears the mark, drops the maintenance page, and resumes job processing. Decides what happens rather than confirming it, so it is its own flag, not --yes; takes no image and no --previous.",
         ),
     ] = False,
+    config: Annotated[
+        list[str],
+        typer.Option(
+            "--config",
+            metavar="PATH",
+            help="Deploy policy to merge into this bench's config before deploying: a TOML file path or inline TOML, holding \\[switch] keys only. Repeatable, later wins. The merge is persisted, so 'fmx info' afterwards shows what the deploy actually used. Keep it in the app repo beside the CI that deploys, so a rebuilt bench converges instead of silently starting on defaults.",
+            show_default=False,
+        ),
+    ] = [],  # noqa: B006
     json_result: JsonResultOption = False,
     fields: JsonFieldsOption = None,
 ):
@@ -529,6 +539,16 @@ def switch(
         )
         raise typer.Exit(2)
     bench = _load_image_bench(ctx, benchname)
+
+    if config:
+        try:
+            changes = apply_policy_overlays(bench.path / CLI_BENCH_CONFIG_FILE_NAME, config)
+        except ConfigOverlayError as e:
+            output.display_error(str(e))
+            raise typer.Exit(e.exit_code) from e
+        if changes:
+            output.effect(f"{benchname} config: {', '.join(changes)}", changed=True)
+            bench = _load_image_bench(ctx, benchname)
 
     state = bench.bench_config.deployments
     in_progress = state.in_progress if state else None
