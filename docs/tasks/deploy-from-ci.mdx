@@ -58,6 +58,26 @@ On the **switch target** it installs nothing: it checks PATH, then `~/.local/bin
 
 Set `platform` when the runner and the server differ in architecture (nothing detects the target for you; see [Moving an image to another host](/tasks/move-an-image-to-another-host#platforms-cpu-architectures)). Set `ssh-known-hosts` to pin the host key; left empty, the action falls back to `ssh-keyscan`, which trusts whatever answers on the first connection.
 
+### Deploy policy [#deploy-policy]
+
+What the bake builds and what the deploy does are different questions. How many images the host keeps, how long `bench migrate` may run, the keys merged into the site's config: those live in the bench's own config on its machine, so a bench rebuilt or converted comes back on defaults with nothing said.
+
+`switch-config` keeps that policy in the repo instead. Each file is sent as inline TOML, so the target needs no copy of it, and the merge is persisted, so `fmx info` afterwards reports what the deploy used:
+
+```yaml
+- uses: rtCamp/Frappe-Manager@main
+  with:
+    phase: switch
+    bench: preprod.example.com
+    image: ghcr.io/acme/mybench
+    tag: ${{ github.sha }}
+    switch-config: |
+      ci/policy.toml
+      ci/policy.preprod.toml
+```
+
+Later files win key by key, so a per-bench file states only its differences from a shared one. Only `\[switch]` may move: the image and the apps come from the bake, and an overlay able to set them here would leave the image built and the image deployed disagreeing.
+
 ### Config overlays [#config-overlays]
 
 Overlays reach the bake two ways, composing in this order: `config-files` (paths in your checked-out repo, one per line, later files winning), then `config` (a single path, or TOML inline).

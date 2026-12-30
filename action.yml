@@ -95,6 +95,10 @@ inputs:
     description: 'known_hosts entries for the bench host. Supply this to pin the host key. Left empty, the action falls back to ssh-keyscan, which trusts whatever answers on the first connection.'
     required: false
     default: ''
+  switch-config:
+    description: 'Deploy policy for the switch: paths to TOML files in your checked-out repo, one per line, applied in order so later files win. Each is sent as inline TOML, so the target host needs no copy of them. Holds [switch] keys only; the image and the apps come from the bake.'
+    required: false
+    default: ''
   switch-args:
     description: 'Extra arguments appended to fmx switch, e.g. --keep 5 or --no-rolling.'
     required: false
@@ -316,6 +320,7 @@ runs:
         SSH_KNOWN: ${{ steps.preflight.outputs.known-hosts }}
         FMX_BIN: ${{ steps.preflight.outputs.fmx-bin }}
         SWITCH_ARGS: ${{ inputs.switch-args }}
+        SWITCH_CONFIG: ${{ inputs.switch-config }}
       run: |
         set -euo pipefail
         # The switch has to run where the bench lives: it rewrites that bench's config and
@@ -325,7 +330,19 @@ runs:
         #
         # FMX_BIN is the absolute path the preflight already resolved and ran --version on,
         # so this does not depend on the non-interactive shell's PATH.
-        remote="$(printf '%q' "$FMX_BIN") switch $(printf '%q' "$BENCH") $(printf '%q' "$IMAGE_REF") $SWITCH_ARGS"
+        # Inline TOML rather than a copy on the host: nothing to place before the run and nothing
+        # to clean up after one that dies, and %q carries the newlines through the remote shell.
+        policy=""
+        while IFS= read -r file; do
+          [ -n "$file" ] || continue
+          if [ ! -f "$file" ]; then
+            echo "::error::switch-config entry not found: $file. Paths are relative to the workspace, so the job needs actions/checkout first."
+            exit 1
+          fi
+          policy+=" --config $(printf '%q' "$(cat "$file")")"
+        done <<< "$SWITCH_CONFIG"
+
+        remote="$(printf '%q' "$FMX_BIN") switch $(printf '%q' "$BENCH") $(printf '%q' "$IMAGE_REF")${policy} $SWITCH_ARGS"
         echo "Running on ${SSH_USER}@${SSH_HOST}: ${remote}"
         ssh -o BatchMode=yes \
             -o StrictHostKeyChecking=yes \
