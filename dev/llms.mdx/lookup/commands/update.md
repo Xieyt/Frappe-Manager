@@ -14,7 +14,7 @@ Not bench update: app code ships with fmx bake then fmx switch. Apps are managed
 
 Most options change the whole bench. --db-ca is the one Site Option below, and a plain fmx update BENCH applies it to the bench's primary site; name the site with fmx update BENCH/SITE when the bench serves more than one. --upload-limit follows the same address: fmx update BENCH sets the bench-wide default, which a site that has set its own survives, and fmx update BENCH/SITE sets only that site's limit, naming the sites a bench-wide change left alone.
 
-The whole update is decided before any of it is applied, so an invalid flag changes nothing and a value that already matches is reported instead of reapplied. The plan is printed and confirmed before anything is touched; --yes skips the question and --dry-run prints the plan and exits without touching the bench. An update with nothing to do never asks. --reconfigure-supervisor, --reconfigure-common-site-config, --reconfigure-workers and --sync-dev-packages rewrite config or the workers compose and bounce only what each one touched; 'fmx start' only starts what is stopped and never rewrites or recreates anything.
+The whole update is decided before any of it is applied, so an invalid flag changes nothing and a value that already matches is reported instead of reapplied. The plan is printed and confirmed before anything is touched; --yes skips the question and --dry-run prints the plan and exits without touching the bench. An update with nothing to do never asks. --reconfigure-supervisor, --reconfigure-common-site-config and --sync-dev-packages rewrite config and bounce only what each one touched; 'fmx workers apply' regenerates and recreates the workers compose, 'fmx start' only starts what is stopped and never rewrites or recreates anything.
 
 --db-file is its own thing: it loads a dump over BENCH/SITE's schema and runs bench migrate instead, mixes with no other flag here, --dry-run prints what it would do without touching the site, and --yes answers the typed-schema-name confirmation that otherwise asks before an existing site's data is overwritten.
 
@@ -60,12 +60,6 @@ No version change: recreates the venv on the bench's recorded Python/Node and re
 
 ```bash
 fmx update mybench --recreate-python-env
-```
-
-### Pick up worker config changes [#pick-up-worker-config-changes]
-
-```bash
-fmx update mybench --reconfigure-workers
 ```
 
 ### Sync dev packages after an environment change [#sync-dev-packages-after-an-environment-change]
@@ -155,18 +149,6 @@ Regenerate the supervisord config, then restart the affected processes after a d
 
 <Option flag="--reconfigure-common-site-config" default="false">
 Rewrite common_site_config.json with fmx's defaults, then restart web.
-</Option>
-
-<Option flag="--reconfigure-workers" default="false">
-Regenerate the workers compose file from the bench config and recreate the workers, after a drain.
-</Option>
-
-<Option flag="--include-default-workers" default="true">
-Include the default workers when regenerating. Needs --reconfigure-workers.
-</Option>
-
-<Option flag="--include-custom-workers" default="true">
-Include custom workers when regenerating. Needs --reconfigure-workers.
 </Option>
 
 <Option flag="--sync-dev-packages" default="false">

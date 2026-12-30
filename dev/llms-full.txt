@@ -2381,6 +2381,60 @@ See [`fmx restart`](/lookup/commands/restart) for every restart flag, including 
 
 ---
 
+# Overriding a generated compose file
+
+Source: `docs/tasks/override-a-generated-compose-file.mdx`
+
+fmx regenerates three compose files per bench, and reads an **override** file beside each one, named by adding `.override` before the extension:
+
+| fmx generates | your override |
+| --- | --- |
+| `docker-compose.yml` | `docker-compose.override.yml` |
+| `docker-compose.workers.yml` | `docker-compose.workers.override.yml` |
+| `docker-compose.admin-tools.yml` | `docker-compose.admin-tools.override.yml` |
+
+fmx never writes, reads for its own purposes, or removes this file: it is yours, and it survives every `fmx start`/`update`/`restart` that regenerates the file beside it. Docker deep-merges it over the base **after** fmx's own file, so a key you set there adds to or replaces that one setting on a service fmx already defines; everything else on that service (image, command, volumes) is untouched, and a service you do not name is untouched entirely.
+
+## Example: pinning a worker to a GPU [#pin-a-worker-to-a-gpu]
+
+```yaml
+services:
+  transcoder-worker: &gpu
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: all
+  transcoder_long-worker: *gpu
+  media_hash-worker: *gpu
+```
+
+Saved as `docker-compose.workers.override.yml` beside a bench's own `docker-compose.workers.yml`, this reserves a GPU for three worker queues and leaves their image, command, and volumes exactly as fmx rendered them. An anchor (`&gpu`/`*gpu`) applies the whole block to every service that references it, so one change here updates all three.
+
+## What happens if you name a service fmx does not generate [#naming-a-service-fmx-does-not-generate]
+
+Every queue, service, and container name in the override has to match one fmx actually generates. One that does not makes **every** command against that compose file fail (`up`, `restart`, `logs`, all of them) with Docker's own error:
+
+```
+service transcoder-worker has neither an image nor a build context specified: invalid compose project
+```
+
+fmx catches this before it reaches Docker for the workers compose file specifically: naming a queue the config does not declare refuses with the override file's name, the stale name, and the queue names fmx does generate, instead of Docker's error above. `fmx info` for a bench also names any override file in effect and the services it mentions, so you can see one is active without opening it; it never shows those services' contents, since those are yours to keep private.
+
+## Before you start [#before-you-start]
+
+- An empty override (`services: {}`, or the file not existing) is a harmless no-op.
+- Measured against Docker 29.10.1 / Compose v5.3.1: `deploy` and `environment` merge onto the generated service's existing settings; a service the override does not mention is untouched; reusing a YAML anchor across several services applies the same block to each.
+- Removing a worker queue, or renaming one in `common_site_config.json`, leaves a now-stale entry in your override; nothing clears it for you, so update it alongside the change.
+
+---
+
+See [`fmx info`](/lookup/commands/info) for where an override in effect is reported.
+
+---
+
 # Monitoring with New Relic
 
 Source: `docs/tasks/monitor-with-new-relic.mdx`
@@ -3601,7 +3655,7 @@ If the bench's containers or supervisor config are the problem rather than its d
 ```bash
 fmx restart <bench> --recreate                   # recreate the containers
 fmx update <bench> --reconfigure-supervisor      # rewrite supervisor config
-fmx update <bench> --reconfigure-workers         # rewrite the worker set
+fmx workers apply <bench>                        # rewrite the worker set
 ```
 
 These rebuild configuration and containers, and do not touch the database, so they are safe to try before you consider a rollback.
@@ -4541,7 +4595,7 @@ Adding a site to a running bench recreates `schedule` too, named explicitly alon
 
 How many RQ processes run inside a worker container is read once, at container startup, by the process supervisor managing it. That's why changing it needs the worker containers recreated, not merely restarted: a plain restart only restarts the process inside the same container, and the container was already told how many processes to run when it was created.
 
-`fmx update --reconfigure-workers` regenerates `docker-compose.workers.yml` from the bench config every time it runs, whether or not any setting actually changed; only the queue containers whose own supervisor config actually moved get recreated.
+`fmx workers apply` regenerates `docker-compose.workers.yml` from the bench config every time it runs, whether or not any setting actually changed; only the queue containers whose own supervisor config actually moved get recreated.
 
 The order matters more than it looks: `fmx update` writes each worker's supervisor config before it recreates the containers, not after. A container started against the old config comes up with the old answer and only picks up the new one when its supervisor next reloads, which is why an update that also moved redis or changed the restart policy could leave the workers idle for up to five minutes while the queue filled.
 
@@ -5822,7 +5876,7 @@ Not bench update: app code ships with fmx bake then fmx switch. Apps are managed
 
 Most options change the whole bench. --db-ca is the one Site Option below, and a plain fmx update BENCH applies it to the bench's primary site; name the site with fmx update BENCH/SITE when the bench serves more than one. --upload-limit follows the same address: fmx update BENCH sets the bench-wide default, which a site that has set its own survives, and fmx update BENCH/SITE sets only that site's limit, naming the sites a bench-wide change left alone.
 
-The whole update is decided before any of it is applied, so an invalid flag changes nothing and a value that already matches is reported instead of reapplied. The plan is printed and confirmed before anything is touched; --yes skips the question and --dry-run prints the plan and exits without touching the bench. An update with nothing to do never asks. --reconfigure-supervisor, --reconfigure-common-site-config, --reconfigure-workers and --sync-dev-packages rewrite config or the workers compose and bounce only what each one touched; 'fmx start' only starts what is stopped and never rewrites or recreates anything.
+The whole update is decided before any of it is applied, so an invalid flag changes nothing and a value that already matches is reported instead of reapplied. The plan is printed and confirmed before anything is touched; --yes skips the question and --dry-run prints the plan and exits without touching the bench. An update with nothing to do never asks. --reconfigure-supervisor, --reconfigure-common-site-config and --sync-dev-packages rewrite config and bounce only what each one touched; 'fmx workers apply' regenerates and recreates the workers compose, 'fmx start' only starts what is stopped and never rewrites or recreates anything.
 
 --db-file is its own thing: it loads a dump over BENCH/SITE's schema and runs bench migrate instead, mixes with no other flag here, --dry-run prints what it would do without touching the site, and --yes answers the typed-schema-name confirmation that otherwise asks before an existing site's data is overwritten.
 
@@ -5870,12 +5924,6 @@ No version change: recreates the venv on the bench's recorded Python/Node and re
 fmx update mybench --recreate-python-env
 ```
 
-### Pick up worker config changes [#pick-up-worker-config-changes]
-
-```bash
-fmx update mybench --reconfigure-workers
-```
-
 ### Sync dev packages after an environment change [#sync-dev-packages-after-an-environment-change]
 
 ```bash
@@ -5912,9 +5960,6 @@ fmx update mybench/shop.example.com --db-file /home/frappe/dumps/shop-prod.sql.g
 `--no-redis` (default: `false`)
 `--reconfigure-supervisor` (default: `false`)
 `--reconfigure-common-site-config` (default: `false`)
-`--reconfigure-workers` (default: `false`)
-`--include-default-workers` (default: `true`)
-`--include-custom-workers` (default: `true`)
 `--sync-dev-packages` (default: `false`)
 `--upload-limit` SIZE
 `--db-ca` PATH
@@ -6650,6 +6695,232 @@ fmx jobs resume mybench --json
 
 ### Options [#options_1]
 
+`--json` (default: `false`)
+`--fields` FIELD...
+
+---
+
+# fmx workers
+
+Source: `docs/lookup/commands/workers.mdx`
+
+Add, change, remove, list and regenerate a bench's custom RQ queues
+
+## Usage [#usage]
+
+```console
+$ fmx workers COMMAND [ARGS]...
+```
+
+| Command | Description |
+|---|---|
+| [`fmx workers list`](#fmx-workers-list) | List a bench's custom RQ queues: declared worker count, timeout, and running state |
+| [`fmx workers add`](#fmx-workers-add) | Add a custom RQ queue to a bench, and run it here |
+| [`fmx workers update`](#fmx-workers-update) | Change an existing custom RQ queue's worker count and/or timeout |
+| [`fmx workers remove`](#fmx-workers-remove) | Drain a custom RQ queue's workers, then remove it from the bench's config and containers |
+| [`fmx workers apply`](#fmx-workers-apply) | Regenerate a bench's workers compose from its config, and recreate whatever changed |
+
+## `fmx workers list` [#fmx-workers-list]
+
+### Usage [#usage_1]
+
+```console
+$ fmx workers list BENCH [OPTIONS]
+```
+
+List a bench's custom RQ queues: declared worker count, timeout, and running state
+
+A queue present in common_site_config.json with no running container, or a running container with no config entry, is the mismatch 'fmx workers apply' repairs.
+
+### Examples [#examples]
+
+#### List a bench's custom worker queues [#list-a-benchs-custom-worker-queues]
+
+Each queue's declared worker count, its timeout, and whether its container is running on this machine. The built-in default, short, long and schedule queues always run and are not listed here.
+
+```bash
+fmx workers list mybench
+```
+
+#### See the same rows as data [#see-the-same-rows-as-data]
+
+```bash
+fmx workers list mybench --json
+```
+
+### Arguments [#arguments]
+
+`BENCH`
+
+### Options [#options]
+
+`--json` (default: `false`)
+`--fields` FIELD...
+
+## `fmx workers add` [#fmx-workers-add]
+
+### Usage [#usage_2]
+
+```console
+$ fmx workers add BENCH QUEUE [OPTIONS]
+```
+
+Add a custom RQ queue to a bench, and run it here
+
+Writes the queue to common_site_config.json's workers key, then drains the bench's existing workers and starts the new queue's container, unless --count 0 asked for nothing to run here. Refuses a queue already configured, naming fmx workers update.
+
+### Examples [#examples_1]
+
+#### Add a custom queue with one worker and the default timeout [#add-a-custom-queue-with-one-worker-and-the-default-timeout]
+
+```bash
+fmx workers add mybench reports
+```
+
+#### Declare a queue without starting it on this machine [#declare-a-queue-without-starting-it-on-this-machine]
+
+The queue is written to common_site_config.json; nothing is started here until fmx workers update raises its count or fmx workers apply regenerates the compose.
+
+```bash
+fmx workers add mybench reports --count 0
+```
+
+#### See the plan without changing anything [#see-the-plan-without-changing-anything]
+
+```bash
+fmx workers add mybench reports --dry-run
+```
+
+### Arguments [#arguments_1]
+
+`BENCH` (required)
+`QUEUE` (required)
+
+### Options [#options_1]
+
+`--count` INTEGER (default: `1`)
+`--timeout` INTEGER (default: `300`)
+`--drain/--no-drain` (default: `true`)
+`--dry-run` (default: `false`)
+`--json` (default: `false`)
+`--fields` FIELD...
+
+## `fmx workers update` [#fmx-workers-update]
+
+### Usage [#usage_3]
+
+```console
+$ fmx workers update BENCH QUEUE [OPTIONS]
+```
+
+Change an existing custom RQ queue's worker count and/or timeout
+
+Give --count and/or --timeout; whichever is omitted keeps its current value. Refuses a queue fmx does not know about, naming fmx workers add.
+
+### Examples [#examples_2]
+
+#### Raise a queue's worker count [#raise-a-queues-worker-count]
+
+```bash
+fmx workers update mybench reports --count 4
+```
+
+#### Change only the timeout, keeping the count [#change-only-the-timeout-keeping-the-count]
+
+```bash
+fmx workers update mybench reports --timeout 600
+```
+
+### Arguments [#arguments_2]
+
+`BENCH` (required)
+`QUEUE` (required)
+
+### Options [#options_2]
+
+`--count` INTEGER
+`--timeout` INTEGER
+`--drain/--no-drain` (default: `true`)
+`--dry-run` (default: `false`)
+`--json` (default: `false`)
+`--fields` FIELD...
+
+## `fmx workers remove` [#fmx-workers-remove]
+
+### Usage [#usage_4]
+
+```console
+$ fmx workers remove BENCH QUEUE [OPTIONS]
+```
+
+Drain a custom RQ queue's workers, then remove it from the bench's config and containers
+
+Refuses a queue fmx does not know about. The drain runs before anything is written, so a timeout leaves the queue and its config untouched.
+
+### Examples [#examples_3]
+
+#### Drain and remove a custom queue [#drain-and-remove-a-custom-queue]
+
+```bash
+fmx workers remove mybench reports
+```
+
+#### See the plan without changing anything [#see-the-plan-without-changing-anything_1]
+
+```bash
+fmx workers remove mybench reports --dry-run
+```
+
+### Arguments [#arguments_3]
+
+`BENCH` (required)
+`QUEUE` (required)
+
+### Options [#options_3]
+
+`--drain/--no-drain` (default: `true`)
+`--dry-run` (default: `false`)
+`--json` (default: `false`)
+`--fields` FIELD...
+
+## `fmx workers apply` [#fmx-workers-apply]
+
+### Usage [#usage_5]
+
+```console
+$ fmx workers apply BENCH [OPTIONS]
+```
+
+Regenerate a bench's workers compose from its config, and recreate whatever changed
+
+The repair for a bench whose fmx workers list shows a queue with no running container, or vice versa. Drains the existing workers first, then regenerates docker-compose.workers.yml and recreates only the services that changed.
+
+### Examples [#examples_4]
+
+#### Repair a bench whose config lists a queue with no running container [#repair-a-bench-whose-config-lists-a-queue-with-no-running-container]
+
+fmx workers list shows the mismatch; this regenerates docker-compose.workers.yml from the config and recreates whatever changed, after a drain.
+
+```bash
+fmx workers apply mybench
+```
+
+#### Regenerate custom queues only, leaving the default short/long workers alone [#regenerate-custom-queues-only-leaving-the-default-shortlong-workers-alone]
+
+```bash
+fmx workers apply mybench --no-include-default-workers
+```
+
+### Arguments [#arguments_4]
+
+`BENCH` (required)
+
+### Options [#options_4]
+
+`--include-default-workers` (default: `true`)
+`--include-custom-workers` (default: `true`)
+`--drain/--no-drain` (default: `true`)
+`--dry-run` (default: `false`)
 `--json` (default: `false`)
 `--fields` FIELD...
 
@@ -12312,6 +12583,7 @@ This is the 1.1.0 cycle.
 ### Breaking Changes [#breaking-changes_0]
 
 - **ssl!:** `--standalone` is gone from `fmx ssl add`, `remove`, `list` and `renew`. An external (non-bench) domain is now named by an address, the way a bench and its sites already are: `fmx ssl add external/example.com`, `fmx ssl renew external` for every one of them. Which thing a command acts on belongs in the address, not in a flag, and the old spelling had `all` and `--standalone` meaning different things depending on the command -- `fmx ssl list all` covered external domains while `fmx ssl renew all` did not. `external` is now a reserved bench name, as `all` already was, so `fmx create external` is refused. Rewrite any script that passes `--standalone`; there is no alias, because a silently accepted old spelling is how a grammar ends up with two of everything
+- **update!:** `--reconfigure-workers`, `--include-default-workers` and `--include-custom-workers` are gone from `fmx update`. Regenerating and recreating a bench's workers compose is now `fmx workers apply BENCH`, with the same two scope flags and the same drain. Rewrite any script that passes `--reconfigure-workers`; there is no alias.
 
 ### Fixed [#fixed_0]
 
@@ -12336,8 +12608,10 @@ This is the 1.1.0 cycle.
 - **ssl:** `fmx self uninstall` removes fmx's own crontab entries, instead of leaving cron to fire a deleted binary twice a day
 - **ssl:** `fmx ssl add external/DOMAIN` offers to schedule renewal, as the bench path already did; `fmx ssl schedule status` says so when external certificates exist that no entry covers, rather than reporting the bench entry's health as the whole picture
 - **ssl:** `fmx ssl add external/all` is refused as a grammar error instead of trying to issue a certificate for a host literally named `all`
+- **compose:** `fmx info` now names any `*.override.yml` in effect beside a bench's generated compose files, and which services it touches, without printing its contents. A service it names that fmx does not generate is refused before any `docker compose` command runs against the workers project, instead of failing with Docker's own opaque "has neither an image nor a build context specified" error. `fmx compose`'s file ordering also puts an override right after the base it overrides rather than always last, so a per-file override (`docker-compose.workers.override.yml`) wins over its own base even when another base file sorts between them.
 - **ssl:** shell completion offers `external` and `all` where each ssl command accepts them, so a reserved word is not a word you have to already know
 - **reset:** `--rewrite-site-name` replaces the source site's name with this site's in every text column of the database `--db-site` just copied. A site whose data derives an identity from its own hostname is broken without it -- an account addressed as `something@SITE`, a stored callback URL -- and the breakage surfaces far from the restore, as a missing user or a webhook posting to the template. Off by default, because it is a substring replacement and only the app knows which of its columns hold an address rather than a label that looks like one; the position makes it safe to ask for, since the target's tables were dropped and reloaded moments earlier and every row it can touch came from the source. Measured on a real QA refresh: 13,136 rows across 936 tables, after which the suite ran 248 tests with nothing skipped, against 112 passed and 109 skipped before.
+- **workers:** `fmx workers add/update/remove/list/apply` manage a bench's custom RQ queues directly, instead of hand-editing `common_site_config.json`'s `workers` key and separately asking for a regenerate. `add`/`update` write a queue's worker count and timeout and bring it up here, after draining the bench's existing workers; `remove` drains then drops a queue from both the config and its containers; `list` reports each queue's declared count, timeout and whether its container is actually running, which is what surfaces a bench whose config and containers have drifted apart; `apply` is the repair for that drift, regenerating and recreating the workers compose from the config alone.
 
 ## v1.0.0 - 2026-12-21
 

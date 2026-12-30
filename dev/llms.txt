@@ -36,6 +36,7 @@
 - [Moving a bench to another host](https://Xieyt.github.io/Frappe-Manager/dev/tasks/move-a-bench-to-another-host/): Move a bench's data to a new server: a backup, a copy, and a restore, the same as moving any Frappe site.
 - [Attaching an external database](https://Xieyt.github.io/Frappe-Manager/dev/tasks/attach-an-external-database/): Point a new bench at a MariaDB or Postgres server you run instead of fmx's own container.
 - [Customizing the bench's nginx](https://Xieyt.github.io/Frappe-Manager/dev/tasks/customize-bench-nginx/): Add your own nginx directives, server blocks, or take over a whole domain, without fmx's own render overwriting what you wrote.
+- [Overriding a generated compose file](https://Xieyt.github.io/Frappe-Manager/dev/tasks/override-a-generated-compose-file/): Add Docker Compose settings (GPU reservations, extra environment, resource limits) to a bench's containers that survive every fmx regeneration of the file.
 - [Monitoring with New Relic](https://Xieyt.github.io/Frappe-Manager/dev/tasks/monitor-with-new-relic/): Report a production bench's web process to New Relic APM.
 - [Building an image](https://Xieyt.github.io/Frappe-Manager/dev/tasks/build-an-image/): Build a deployable image pair from a bench's apps, or standalone, with fmx bake.
 - [Deploying an image](https://Xieyt.github.io/Frappe-Manager/dev/tasks/deploy-an-image/): Put a baked image onto a running image-runtime bench with fmx switch.
@@ -91,6 +92,7 @@
 - [fmx tools](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/tools/): Manage a bench's admin tools
 - [fmx telemetry](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/telemetry/): Manage a bench's telemetry (APM) backends
 - [fmx jobs](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/jobs/): Pause and resume a bench's background job processing (RQ workers)
+- [fmx workers](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/workers/): Add, change, remove, list and regenerate a bench's custom RQ queues
 - [fmx ngrok](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/ngrok/): Expose a running bench on a public ngrok URL
 - [fmx auth](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/auth/): Put an HTTP basic auth prompt in front of a bench: the site, the admin tools, or both
 - [fmx maintenance](https://Xieyt.github.io/Frappe-Manager/dev/lookup/commands/maintenance/): Put a bench's domains, aliases included, behind a maintenance page

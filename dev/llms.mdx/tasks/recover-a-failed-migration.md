@@ -48,7 +48,7 @@ If the bench's containers or supervisor config are the problem rather than its d
 ```bash
 fmx restart <bench> --recreate                   # recreate the containers
 fmx update <bench> --reconfigure-supervisor      # rewrite supervisor config
-fmx update <bench> --reconfigure-workers         # rewrite the worker set
+fmx workers apply <bench>                        # rewrite the worker set
 ```
 
 These rebuild configuration and containers, and do not touch the database, so they are safe to try before you consider a rollback.

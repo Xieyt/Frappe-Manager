@@ -30,7 +30,7 @@ Adding a site to a running bench recreates `schedule` too, named explicitly alon
 
 How many RQ processes run inside a worker container is read once, at container startup, by the process supervisor managing it. That's why changing it needs the worker containers recreated, not merely restarted: a plain restart only restarts the process inside the same container, and the container was already told how many processes to run when it was created.
 
-`fmx update --reconfigure-workers` regenerates `docker-compose.workers.yml` from the bench config every time it runs, whether or not any setting actually changed; only the queue containers whose own supervisor config actually moved get recreated.
+`fmx workers apply` regenerates `docker-compose.workers.yml` from the bench config every time it runs, whether or not any setting actually changed; only the queue containers whose own supervisor config actually moved get recreated.
 
 The order matters more than it looks: `fmx update` writes each worker's supervisor config before it recreates the containers, not after. A container started against the old config comes up with the old answer and only picks up the new one when its supervisor next reloads, which is why an update that also moved redis or changed the restart policy could leave the workers idle for up to five minutes while the queue filled.
 
