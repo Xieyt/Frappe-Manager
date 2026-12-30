@@ -10,6 +10,7 @@ Two contracts:
 """
 
 import configparser
+import json
 from unittest.mock import MagicMock
 
 import pytest
@@ -47,9 +48,17 @@ class TestValidateCustomWorkers:
         with pytest.raises(ValueError, match=r"workers\.myqueue\.background_workers"):
             validate_custom_workers({"myqueue": {"background_workers": "two"}})
 
-    def test_zero_background_workers_fails(self):
+    def test_zero_background_workers_is_declared_but_not_run(self):
+        """0 is how a queue is declared on every machine and run on another one: Frappe refuses to
+        enqueue into a queue its own config does not list, so the entry has to survive here."""
+        assert validate_custom_workers({"myqueue": {"background_workers": 0}})["myqueue"] == {
+            "timeout": 300,
+            "background_workers": 0,
+        }
+
+    def test_negative_background_workers_fails(self):
         with pytest.raises(ValueError, match=r"workers\.myqueue\.background_workers"):
-            validate_custom_workers({"myqueue": {"background_workers": 0}})
+            validate_custom_workers({"myqueue": {"background_workers": -1}})
 
     @pytest.mark.parametrize("reserved", ["short", "long", "default", "schedule"])
     def test_reserved_queue_names_rejected(self, reserved):
@@ -123,3 +132,29 @@ class TestSplitConfigStaleCleanup:
         body = (tmp_path / "web.fm.supervisor.conf").read_text()
         assert "stopasgroup" in body
         assert "command = true" in body
+
+
+class TestZeroCountQueueNeverRenders:
+    """A 0-count queue must be dropped before the template, not inside it: the template reads
+    `worker_details["background_workers"] or background_workers`, and 0 is falsy there, so a queue
+    that reached the render would silently come back at the bench's default process count."""
+
+    def test_a_zero_count_queue_gets_no_program(self, tmp_path):
+        (tmp_path / "workspace" / "frappe-bench" / "sites").mkdir(parents=True)
+        (tmp_path / "workspace" / "frappe-bench" / "sites" / "common_site_config.json").write_text(
+            json.dumps(
+                {
+                    "workers": {
+                        "runs_here": {"timeout": 60, "background_workers": 2},
+                        "runs_elsewhere": {"timeout": 60, "background_workers": 0},
+                    }
+                }
+            )
+        )
+
+        supervisor = BenchSupervisor(docker_client=MagicMock(), config=MagicMock(), bench_name="x.localhost")
+        rendered, context = supervisor.generate_supervisor_config(tmp_path)
+
+        assert set(context["workers"]) == {"runs_here"}
+        assert "runs_here-worker" in rendered
+        assert "runs_elsewhere" not in rendered

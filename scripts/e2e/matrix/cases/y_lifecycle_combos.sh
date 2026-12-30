@@ -70,7 +70,7 @@ case_Y1() {
         "$FM_E2E_EXT_MARIADB_ADMIN_USER" "$FM_E2E_EXT_MARIADB_ADMIN_PASSWORD" e2ey1work
 }
 
-describe Y2 "update --reconfigure-workers and --reconfigure-common-site-config really take effect on an image-runtime bench, not only on mount (B48: every config write on image used to fail)"
+describe Y2 "workers apply and update --reconfigure-common-site-config really take effect on an image-runtime bench, not only on mount (B48: every config write on image used to fail)"
 case_Y2() {
     local bench common_config
     snapshot_bench image-dev || return
@@ -79,7 +79,7 @@ case_Y2() {
     expect_file "$common_config"
 
     docker inspect "fm__${bench}__y2queue-worker" >/dev/null 2>&1 &&
-        fail "y2queue-worker container exists before --reconfigure-workers ever ran"
+        fail "y2queue-worker container exists before workers apply ever ran"
 
     COMMON_CONFIG_PATH="$common_config" python3 - <<'PYEOF'
 import json, os
@@ -90,8 +90,8 @@ data["workers"] = {"y2queue": {"timeout": 60, "background_workers": 2}}
 with open(path, "w") as fh:
     json.dump(data, fh)
 PYEOF
-    fmx update "$bench" --reconfigure-workers --yes
-    expect_rc 0 "update --reconfigure-workers on an image bench"
+    fmx workers apply "$bench"
+    expect_rc 0 "workers apply on an image bench"
     expect_container_running "fm__${bench}__y2queue-worker"
     grep -q 'y2queue-worker' "$(_b_bench_root "$bench")/docker-compose.workers.yml" ||
         fail "docker-compose.workers.yml does not define y2queue-worker on an image bench"

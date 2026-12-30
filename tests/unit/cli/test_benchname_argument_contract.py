@@ -24,11 +24,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from unittest import mock
 
+import pytest
+import typer
+
 # typer's own vendored click: the separately-installed `click` package is a different class
 # tree and was only ever present here by accident, via a docs tool's dependencies.
 from typer._click.core import Parameter
-import pytest
-import typer
 from typer.core import TyperCommand, TyperGroup
 
 from frappe_manager.commands import app
@@ -51,8 +52,8 @@ from frappe_manager.utils.callbacks import (
     bench_domain_autocompletion_callback,
     bench_domain_callback,
     bench_served_domain_callback,
-    bench_site_all_callback,
     bench_site_all_autocompletion_callback,
+    bench_site_all_callback,
     bench_site_autocompletion_callback,
     bench_site_callback,
     sitename_callback,
@@ -226,10 +227,10 @@ EXCEPTIONS: dict[str, BenchnameSpec] = {
         autocompletion=sites_autocompletion_callback,
         callback=None,
     ),
-    # `switch` / `prune`: canonical help and canonical callback, but REQUIRED.
-    # These are the dangerous ones -- identical help text, different arity. A
-    # dedup that reuses the canonical alias here would make the argument optional
-    # and silently trigger the interactive bench picker.
+    # `switch` / `prune` / the four `workers` mutators: canonical help and canonical
+    # callback, but REQUIRED. These are the dangerous ones -- identical help text,
+    # different arity. A dedup that reuses the canonical alias here would make the
+    # argument optional and silently trigger the interactive bench picker.
     "fm switch": BenchnameSpec(
         help="Bench to act on.",
         metavar="BENCH",
@@ -240,6 +241,42 @@ EXCEPTIONS: dict[str, BenchnameSpec] = {
         callback=sitename_callback,
     ),
     "fm prune": BenchnameSpec(
+        help="Bench to act on.",
+        metavar="BENCH",
+        default=None,
+        required=True,
+        type_name="str",
+        autocompletion=sites_autocompletion_callback,
+        callback=sitename_callback,
+    ),
+    "fm workers add": BenchnameSpec(
+        help="Bench to act on.",
+        metavar="BENCH",
+        default=None,
+        required=True,
+        type_name="str",
+        autocompletion=sites_autocompletion_callback,
+        callback=sitename_callback,
+    ),
+    "fm workers update": BenchnameSpec(
+        help="Bench to act on.",
+        metavar="BENCH",
+        default=None,
+        required=True,
+        type_name="str",
+        autocompletion=sites_autocompletion_callback,
+        callback=sitename_callback,
+    ),
+    "fm workers remove": BenchnameSpec(
+        help="Bench to act on.",
+        metavar="BENCH",
+        default=None,
+        required=True,
+        type_name="str",
+        autocompletion=sites_autocompletion_callback,
+        callback=sitename_callback,
+    ),
+    "fm workers apply": BenchnameSpec(
         help="Bench to act on.",
         metavar="BENCH",
         default=None,

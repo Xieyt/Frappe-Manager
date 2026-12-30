@@ -38,7 +38,7 @@ class CustomWorkerSpec(BaseModel):
     timeout: int = Field(
         300, ge=1, description="RQ queue timeout; also the worker's supervisor stop grace (stopwaitsecs)."
     )
-    background_workers: int | None = Field(None, ge=1, description="Process count override for this queue.")
+    background_workers: int | None = Field(None, ge=0, description="Process count override for this queue; 0 declares the queue without running it on this machine.")
 
 
 def validate_custom_workers(raw) -> dict[str, dict]:
@@ -328,7 +328,15 @@ class BenchSupervisor:
             "bench_name": "frappe-bench",
             "background_workers": config.get("background_workers") or 1,
             "bench_cmd": "/opt/user/.bin/bench",
-            "workers": validate_custom_workers(config.get("workers")),
+            # A 0-count queue is declared so every machine can enqueue into it, and run by some
+            # other machine. It must be dropped BEFORE the render: the template's
+            # `worker_details["background_workers"] or background_workers` reads 0 as falsy and
+            # would silently start the bench's default process count instead of none.
+            "workers": {
+                name: spec
+                for name, spec in validate_custom_workers(config.get("workers")).items()
+                if spec["background_workers"] != 0
+            },
             "multi_queue_consumption": self._can_enable_multi_queue_consumption(bench_path),
             # Frappe forks `bench flow-server` itself (flow_server_manager = "local") detached
             # from after_install/after_migrate, with nothing to restart it, so it dies whenever

@@ -356,16 +356,16 @@ case_D6() {
 
     marker="$(mktemp)"
     sleep 1
-    fmx update "$bench" --reconfigure-workers --yes
-    expect_rc 0 "update --reconfigure-workers"
+    fmx workers apply "$bench"
+    expect_rc 0 "workers apply"
     find "$workers_compose" -newer "$marker" 2>/dev/null | grep -q . ||
-        fail "--reconfigure-workers left docker-compose.workers.yml untouched"
+        fail "workers apply left docker-compose.workers.yml untouched"
     rm -f "$marker"
     local sup_after3 common_after3
     sup_after3="$(find "$supervisor_dir" -name '*.fm.supervisor.conf' -exec sha256sum {} \; | sort | sha256sum)"
     common_after3="$(sha256sum "$common_config")"
-    [[ "$sup_after3" == "$sup_after2" ]] || fail "--reconfigure-workers touched the supervisor conf"
-    [[ "$common_after3" == "$common_after2" ]] || fail "--reconfigure-workers touched common_site_config.json"
+    [[ "$sup_after3" == "$sup_after2" ]] || fail "workers apply touched the supervisor conf"
+    [[ "$common_after3" == "$common_after2" ]] || fail "workers apply touched common_site_config.json"
 }
 
 describe D7 "update --sync-dev-packages reinstalls dev packages; restart --recreate replaces the container"

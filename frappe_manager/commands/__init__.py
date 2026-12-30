@@ -330,6 +330,7 @@ from frappe_manager.commands.jobs import jobs_app
 from frappe_manager.commands.maintenance import maintenance_app
 from frappe_manager.commands.telemetry import telemetry_app
 from frappe_manager.commands.tools import tools_app
+from frappe_manager.commands.workers import workers_app
 
 app.add_typer(
     services_app,
@@ -374,6 +375,12 @@ app.add_typer(
     telemetry_app,
     name="telemetry",
     help="Manage a bench's telemetry (APM) backends",
+    rich_help_panel=_PANEL_SITE,
+)
+app.add_typer(
+    workers_app,
+    name="workers",
+    help="Add, change, remove, list and regenerate a bench's custom RQ queues",
     rich_help_panel=_PANEL_SITE,
 )
 

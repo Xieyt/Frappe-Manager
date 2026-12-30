@@ -45,6 +45,8 @@ from frappe_manager.site_manager.modules.bench_workers import (
     BenchWorkerCoordinator,
     BenchWorkers,
     decide_worker_sync,
+    read_compose_override,
+    refuse_stale_override_services,
 )
 from frappe_manager.ssl_manager import SUPPORTED_SSL_TYPES
 
@@ -1408,3 +1410,130 @@ class TestGenerateCompose:
         # unknown previous state must never be read as "everything was dropped"
         workers.docker_client.compose.rm.assert_not_called()
         assert sorted(workers.compose_file_manager.yml["services"]) == ["long-worker"]
+
+    @pytest.mark.timeout(15)
+    def test_an_override_naming_a_service_fmx_does_not_generate_refuses_before_any_docker_call(self, tmp_path):
+        workers = _make_workers(tmp_path, confs=["long-worker.workers.fm.supervisor.conf"])
+        workers.compose_path.with_name("docker-compose.workers.override.yml").write_text(
+            "services:\n  transcoder-worker:\n    environment:\n      X: '1'\n"
+        )
+
+        with (
+            patch(f"{MODULE}.get_proxy_ip_on_frontend", return_value=None),
+            pytest.raises(BenchOperationException, match="transcoder-worker"),
+        ):
+            workers.generate_compose()
+
+        workers.docker_client.compose.rm.assert_not_called()
+
+
+# ------------------------------------------------------- compose override guard
+
+
+class TestComposeOverrideGuard:
+    """`refuse_stale_override_services` is what stands between an operator's typo in
+    `docker-compose.workers.override.yml` and Docker's own opaque failure for it ("service X
+    has neither an image nor a build context specified: invalid compose project")."""
+
+    @pytest.mark.timeout(15)
+    def test_no_override_file_reads_as_none(self, tmp_path):
+        assert read_compose_override(tmp_path / "docker-compose.workers.yml") is None
+
+    @pytest.mark.timeout(15)
+    def test_empty_override_is_a_harmless_no_op(self, tmp_path):
+        compose_path = tmp_path / "docker-compose.workers.yml"
+        (tmp_path / "docker-compose.workers.override.yml").write_text("services: {}\n")
+
+        override = read_compose_override(compose_path)
+
+        assert override is not None
+        assert override.services == []
+
+    @pytest.mark.timeout(15)
+    def test_override_with_no_services_key_is_treated_as_naming_nothing(self, tmp_path):
+        """Docker still merges a file like this; fmx is not its own YAML linter, so a
+        malformed override must not crash a caller that only wants to check service names."""
+        compose_path = tmp_path / "docker-compose.workers.yml"
+        (tmp_path / "docker-compose.workers.override.yml").write_text("version: '3.9'\n")
+
+        refuse_stale_override_services("test.localhost", compose_path, ["long-worker"])
+
+    @pytest.mark.timeout(15)
+    def test_override_naming_only_real_services_never_refuses(self, tmp_path):
+        compose_path = tmp_path / "docker-compose.workers.yml"
+        (tmp_path / "docker-compose.workers.override.yml").write_text(
+            "services:\n  long-worker:\n    environment:\n      X: '1'\n"
+        )
+
+        refuse_stale_override_services("test.localhost", compose_path, ["long-worker", "short-worker"])
+
+    @pytest.mark.timeout(15)
+    def test_override_naming_an_unknown_service_refuses_naming_the_file_and_both_lists(self, tmp_path):
+        compose_path = tmp_path / "docker-compose.workers.yml"
+        (tmp_path / "docker-compose.workers.override.yml").write_text(
+            "services:\n  transcoder-worker:\n    environment:\n      X: '1'\n"
+        )
+
+        with pytest.raises(BenchOperationException) as exc:
+            refuse_stale_override_services("test.localhost", compose_path, ["long-worker", "short-worker"])
+
+        message = str(exc.value)
+        assert "docker-compose.workers.override.yml" in message
+        assert "transcoder-worker" in message
+        assert "long-worker, short-worker" in message
+
+
+class TestStaleOverrideGuardOnLiveCompose:
+    """The guard also has to run from the two coordinator paths that skip `generate_compose`
+    entirely when nothing changed: a bench whose stopped workers are merely brought back up,
+    and one whose running workers are restarted in place."""
+
+    @staticmethod
+    def _write_compose(workers, services):
+        workers.compose_path.write_text(
+            "services:\n" + "".join(f"  {s}:\n    container_name: fm-test-{s}\n" for s in services)
+        )
+        from frappe_manager.docker import ComposeFile
+
+        workers.compose_file_manager = ComposeFile(workers.compose_path, template_name="docker-compose.workers.tmpl")
+
+    @staticmethod
+    def _coordinator(tmp_path, workers):
+        return BenchWorkerCoordinator(
+            bench_name="test.localhost",
+            workers=workers,
+            supervisor=MagicMock(),
+            bench_path=tmp_path / "test.localhost",
+            restart_supervisor_service_fn=MagicMock(return_value=True),
+            is_running_fn=MagicMock(return_value=True),
+            docker_ops=MagicMock(),
+            output_handler=MagicMock(),
+        )
+
+    @pytest.mark.timeout(15)
+    def test_ensure_workers_running_refuses_before_asking_docker_for_status(self, tmp_path):
+        workers = _make_workers(tmp_path, confs=["long-worker.workers.fm.supervisor.conf"])
+        self._write_compose(workers, ["long-worker"])
+        workers.compose_path.with_name("docker-compose.workers.override.yml").write_text(
+            "services:\n  transcoder-worker: {}\n"
+        )
+        coordinator = self._coordinator(tmp_path, workers)
+
+        with pytest.raises(BenchOperationException, match="transcoder-worker"):
+            coordinator.ensure_workers_running_if_available()
+
+        workers.docker_client.compose.get_all_services_status.assert_not_called()
+
+    @pytest.mark.timeout(15)
+    def test_restart_workers_containers_services_refuses_before_touching_any_worker(self, tmp_path):
+        workers = _make_workers(tmp_path, confs=["long-worker.workers.fm.supervisor.conf"])
+        self._write_compose(workers, ["long-worker"])
+        workers.compose_path.with_name("docker-compose.workers.override.yml").write_text(
+            "services:\n  transcoder-worker: {}\n"
+        )
+        coordinator = self._coordinator(tmp_path, workers)
+
+        with pytest.raises(BenchOperationException, match="transcoder-worker"):
+            coordinator.restart_workers_containers_services(use_container_restart=True, force=True)
+
+        workers.docker_client.compose.restart.assert_not_called()

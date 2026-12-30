@@ -130,10 +130,6 @@ def _apply_db_file_restore(
     detail="No version change: recreates the venv on the bench's recorded Python/Node and reinstalls all apps. The repair verb for a corrupted or half-installed env/.",
 )
 @example(
-    "Pick up worker config changes",
-    "{benchname} --reconfigure-workers",
-)
-@example(
     "Sync dev packages after an environment change",
     "{benchname} --sync-dev-packages",
 )
@@ -294,29 +290,6 @@ def update(
             rich_help_panel=_PANEL_RECONFIGURE,
         ),
     ] = False,
-    reconfigure_workers: Annotated[
-        bool,
-        typer.Option(
-            "--reconfigure-workers",
-            help="Regenerate the workers compose file from the bench config and recreate the workers, after a drain.",
-            show_default=False,
-            rich_help_panel=_PANEL_RECONFIGURE,
-        ),
-    ] = False,
-    include_default_workers: Annotated[
-        bool,
-        typer.Option(
-            help="Include the default workers when regenerating. Needs --reconfigure-workers.",
-            rich_help_panel=_PANEL_RECONFIGURE,
-        ),
-    ] = True,
-    include_custom_workers: Annotated[
-        bool,
-        typer.Option(
-            help="Include custom workers when regenerating. Needs --reconfigure-workers.",
-            rich_help_panel=_PANEL_RECONFIGURE,
-        ),
-    ] = True,
     sync_dev_packages: Annotated[
         bool,
         typer.Option(
@@ -401,7 +374,7 @@ def update(
 
     Most options change the whole bench. --db-ca is the one Site Option below, and a plain fmx update BENCH applies it to the bench's primary site; name the site with fmx update BENCH/SITE when the bench serves more than one. --upload-limit follows the same address: fmx update BENCH sets the bench-wide default, which a site that has set its own survives, and fmx update BENCH/SITE sets only that site's limit, naming the sites a bench-wide change left alone.
 
-    The whole update is decided before any of it is applied, so an invalid flag changes nothing and a value that already matches is reported instead of reapplied. The plan is printed and confirmed before anything is touched; --yes skips the question and --dry-run prints the plan and exits without touching the bench. An update with nothing to do never asks. --reconfigure-supervisor, --reconfigure-common-site-config, --reconfigure-workers and --sync-dev-packages rewrite config or the workers compose and bounce only what each one touched; 'fmx start' only starts what is stopped and never rewrites or recreates anything.
+    The whole update is decided before any of it is applied, so an invalid flag changes nothing and a value that already matches is reported instead of reapplied. The plan is printed and confirmed before anything is touched; --yes skips the question and --dry-run prints the plan and exits without touching the bench. An update with nothing to do never asks. --reconfigure-supervisor, --reconfigure-common-site-config and --sync-dev-packages rewrite config and bounce only what each one touched; 'fmx workers apply' regenerates and recreates the workers compose, 'fmx start' only starts what is stopped and never rewrites or recreates anything.
 
     --db-file is its own thing: it loads a dump over BENCH/SITE's schema and runs bench migrate instead, mixes with no other flag here, --dry-run prints what it would do without touching the site, and --yes answers the typed-schema-name confirmation that otherwise asks before an existing site's data is overwritten.
     """
@@ -409,22 +382,6 @@ def update(
     if json_result:
         output.set_json_results()
         _apply_fields(fields)
-
-    # Pure flag guards, before any bench lookup: both worker-scope flags are read only while the
-    # workers compose file is being regenerated, so a request fm cannot act on is refused instead
-    # of accepted and dropped.
-    worker_scope_flags = [
-        f"--{name.replace('_', '-')}"
-        for name in ("include_default_workers", "include_custom_workers")
-        if ctx.get_parameter_source(name) == ParameterSource.COMMANDLINE
-    ]
-    if worker_scope_flags and not reconfigure_workers:
-        output.display_error(
-            f"{' and '.join(worker_scope_flags)} only apply with --reconfigure-workers, which is what "  # noqa: S608 -- not SQL, the heuristic matches the word "update" in the message
-            "regenerates docker-compose.workers.yml; on its own fmx update leaves the worker set exactly "
-            "as it is already configured."
-        )
-        raise typer.Exit(code=2)
 
     services_manager = ctx.obj["services"]
     check_bench_migration_required(address)
@@ -477,9 +434,6 @@ def update(
         abandon_queued=abandon_queued,
         reconfigure_supervisor=reconfigure_supervisor,
         reconfigure_common_site_config=reconfigure_common_site_config,
-        reconfigure_workers=reconfigure_workers,
-        workers_include_default_workers=include_default_workers,
-        workers_include_custom_workers=include_custom_workers,
         sync_dev_packages=sync_dev_packages,
         # Counted from inside the bench container, at PLAN time, so `--dry-run` can say whether a
         # maintenance window is needed before anything is committed to.
@@ -831,14 +785,6 @@ def _apply_container_work(bench: Bench, plan: UpdatePlan, output) -> None:
 
     if plan.reconfigure_common_site_config:
         _apply_common_site_config_reconfigure(bench, output)
-
-    if plan.reconfigure_workers:
-        output.change_head("Regenerating the workers compose")
-        bench.sync_workers_compose(
-            force_recreate=True,
-            include_default_workers=plan.workers_include_default_workers,
-            include_custom_workers=plan.workers_include_custom_workers,
-        )
 
     if plan.recreate_everything:
         output.change_head("Recreating containers")

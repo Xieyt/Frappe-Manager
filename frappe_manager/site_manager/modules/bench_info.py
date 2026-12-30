@@ -15,6 +15,7 @@ from frappe_manager.site_manager.bench_config import (
     resolve_primary_site,
 )
 from frappe_manager.site_manager.exceptions import BenchException
+from frappe_manager.site_manager.modules.bench_workers import read_compose_override
 from frappe_manager.site_manager.modules.leftovers import check_leftovers, mismatch_label
 from frappe_manager.site_manager.modules.maintenance_state import domains_in_maintenance
 from frappe_manager.site_manager.modules.public_scheme import host_proxy_state, public_scheme, public_url
@@ -1105,6 +1106,24 @@ class BenchInfo:
                 card.fact("base", config.base_image)
             if config.apps_from:
                 card.fact("apps from", config.apps_from)
+
+        # The override wins over whatever fmx generates (see docs/tasks/override-a-generated-compose-file.mdx);
+        # reported here so it is visible without opening the file, which may hold anything.
+        override_rows = []
+        for compose_file_manager in (
+            self.compose_file_manager,
+            self.workers.compose_file_manager,
+            self.admin_tools.compose_file_manager,
+        ):
+            override = read_compose_override(compose_file_manager.compose_path)
+            if override is not None:
+                services = ", ".join(override.services) if override.services else "no services named"
+                override_rows.append(f"{override.path.name}  [fm.muted]{services}[/fm.muted]")
+        if override_rows:
+            card.section("overrides")
+            for i, row in enumerate(override_rows):
+                card.fact("override" if i == 0 else "", row)
+
         if in_progress:
             card.section("unfinished switch")
             when = self._short_ts(in_progress.started_at)

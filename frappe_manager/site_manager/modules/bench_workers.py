@@ -1,5 +1,6 @@
 from copy import deepcopy
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from frappe_manager import CLI_SERVICES_DIRECTORY, SiteServicesEnum
@@ -23,6 +24,46 @@ if TYPE_CHECKING:
 
 # fmx ships inside the frappe image; used for the worker-cycle kill ladder.
 FMX_BIN = "/opt/uv-tools/fmx/bin/fmx"
+
+
+@dataclass(frozen=True)
+class ComposeOverride:
+    """`services` is empty when the file cannot be parsed -- it still wins over the base
+    compose either way, so this never claims "no override" for one that merely failed to parse."""
+
+    path: Path
+    services: list[str]
+
+
+def read_compose_override(compose_path: Path) -> ComposeOverride | None:
+    """Mirrors the naming `DockerComposeWrapper.__init__` already uses beside `compose_path`,
+    so this can never disagree with what Docker actually merges."""
+    override_path = compose_path.with_name(f"{compose_path.stem}.override{compose_path.suffix}")
+    if not override_path.exists():
+        return None
+    try:
+        services = ComposeFile(override_path).get_services_list()
+    except Exception:
+        services = []
+    return ComposeOverride(override_path, services)
+
+
+def refuse_stale_override_services(bench_name: str, compose_path: Path, expected_services: list[str]) -> None:
+    """Docker's own failure for a stale override name ("service X has neither an image nor a
+    build context specified: invalid compose project") names neither the override file nor the
+    bench; this refusal names both, before compose is ever run against the project."""
+    override = read_compose_override(compose_path)
+    if override is None or not override.services:
+        return
+    stale = sorted(set(override.services) - set(expected_services))
+    if not stale:
+        return
+    verb = "names a service" if len(stale) == 1 else "names services"
+    existing = ", ".join(sorted(expected_services)) or "none"
+    raise BenchOperationException(
+        bench_name,
+        message=f"{override.path.name} {verb} fmx does not generate: {', '.join(stale)}. fmx generates: {existing}.",
+    )
 
 
 @dataclass(frozen=True)
@@ -243,6 +284,7 @@ class BenchWorkers:
             include_default_workers=include_default_workers,
             include_custom_workers=include_custom_workers,
         )
+        refuse_stale_override_services(self.bench.name, self.compose_path, workers_expected_service_names)
 
         # Remove dropped workers while the OLD compose file still defines them.
         # NEVER use `up/down --remove-orphans` for this: all bench compose files
@@ -540,6 +582,7 @@ class BenchWorkerCoordinator:
         """Ensure workers are running if compose file exists and bench is running."""
         if self.workers.compose_file_manager.exists():
             services = self.workers.compose_file_manager.get_services_list()
+            refuse_stale_override_services(self.bench_name, self.workers.compose_path, services)
             containers = self.workers.compose_file_manager.get_container_names().values()
             try:
                 all_statuses = self.workers.docker_client.compose.get_all_services_status()
@@ -637,6 +680,9 @@ class BenchWorkerCoordinator:
             worker_services = self.workers.compose_file_manager.get_services_list()
         else:
             worker_services = []
+
+        if worker_services:
+            refuse_stale_override_services(self.bench_name, self.workers.compose_path, worker_services)
 
         if recreate and worker_services:
             # Re-pin BEFORE compose up: `compose up --force-recreate` recreates onto whatever

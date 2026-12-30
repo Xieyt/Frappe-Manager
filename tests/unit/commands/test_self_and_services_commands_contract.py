@@ -289,9 +289,10 @@ def test_a_newer_published_version_is_still_installed(out):
 # =========================================================================== #
 
 
-def test_compose_files_are_ordered_base_first_and_override_last(tmp_path, out):
+def test_compose_files_are_ordered_base_first_then_its_own_override(tmp_path, out):
     """D63: glob-sorted order put docker-compose.yml LAST, so the base overrode the user's
-    docker-compose.override.yml -- the inverse of DockerComposeWrapper's documented contract."""
+    docker-compose.override.yml -- the inverse of DockerComposeWrapper's documented contract.
+    An override now sorts right after the base it names, not after every other base."""
     bench_path = tmp_path / "vtest.localhost"
     bench_path.mkdir()
     for name in (
@@ -319,11 +320,51 @@ def test_compose_files_are_ordered_base_first_and_override_last(tmp_path, out):
         "-f",
         "docker-compose.yml",
         "-f",
+        "docker-compose.override.yml",
+        "-f",
         "docker-compose.workers.yml",
         "-f",
         "docker-compose.admin-tools.yml",
+        "ps",
+    ]
+
+
+def test_compose_per_file_override_sorts_right_after_its_own_base_not_after_the_next_base(tmp_path, out):
+    """`docker-compose.workers.override.yml` must win over `docker-compose.workers.yml`, which
+    only holds if it sorts immediately after it -- landing after `docker-compose.admin-tools.yml`
+    (the next base) would let THAT file's services shadow it instead."""
+    bench_path = tmp_path / "vtest.localhost"
+    bench_path.mkdir()
+    for name in (
+        "docker-compose.yml",
+        "docker-compose.workers.yml",
+        "docker-compose.workers.override.yml",
+        "docker-compose.admin-tools.yml",
+    ):
+        (bench_path / name).write_text("services: {}\n")
+
+    ctx = MagicMock(spec=typer.Context)
+    ctx.args = ["ps"]
+
+    with (
+        patch("frappe_manager.commands.compose.CLI_BENCHES_DIRECTORY", tmp_path),
+        patch("os.chdir"),
+        patch("os.execvp") as execvp,
+    ):
+        compose(ctx, benchname="vtest.localhost")
+
+    argv = execvp.call_args.args[1]
+    assert argv == [
+        "docker",
+        "compose",
         "-f",
-        "docker-compose.override.yml",
+        "docker-compose.yml",
+        "-f",
+        "docker-compose.workers.yml",
+        "-f",
+        "docker-compose.workers.override.yml",
+        "-f",
+        "docker-compose.admin-tools.yml",
         "ps",
     ]
 

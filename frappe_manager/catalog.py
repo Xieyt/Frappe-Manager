@@ -67,6 +67,7 @@ CONCEPTS: dict[str, Any] = {
         "APP:REF...": "appname:ref or org/repo:ref[#subdir], repeatable",
         "DOMAIN...": "alias domains, repeatable",
         "DOMAIN": "a single hostname",
+        "QUEUE": "one custom RQ queue of a bench, by name (fmx workers add, update, remove)",
         "(external)": "optional; limits fmx ssl schedule enable/disable/status to the external-domain crontab entry",
         "(BENCH/)SITE": "a site of the bench being acted on, or BENCH/SITE on another bench (--db-site)",
         "HOST": "a hostname or IP of an external server",

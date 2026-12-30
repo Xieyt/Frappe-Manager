@@ -51,6 +51,7 @@ GROUP_PANELS = {
     "jobs": _PANEL_SITE,
     "tools": _PANEL_SITE,
     "telemetry": _PANEL_SITE,
+    "workers": _PANEL_SITE,
 }
 
 

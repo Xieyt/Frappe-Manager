@@ -23,6 +23,7 @@
     "move-a-bench-to-another-host",
     "attach-an-external-database",
     "customize-bench-nginx",
+    "override-a-generated-compose-file",
     "monitor-with-new-relic",
     "---Shipping a release---",
     "build-an-image",

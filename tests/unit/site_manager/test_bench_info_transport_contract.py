@@ -173,9 +173,14 @@ def _kwargs(tmp_path, **over) -> dict:
         "bench_path": tmp_path,
         "bench_config": _config(),
         "services": MagicMock(),
-        "compose_file_manager": MagicMock(),
-        "workers": MagicMock(),
-        "admin_tools": MagicMock(),
+        # A real (non-existent) path, not a bare MagicMock: `display_info`'s override check calls
+        # `.with_name(...).exists()` on it, and a MagicMock answers both with another truthy
+        # MagicMock, reporting an override that was never there.
+        "compose_file_manager": MagicMock(compose_path=tmp_path / "docker-compose.yml"),
+        "workers": MagicMock(compose_file_manager=MagicMock(compose_path=tmp_path / "docker-compose.workers.yml")),
+        "admin_tools": MagicMock(
+            compose_file_manager=MagicMock(compose_path=tmp_path / "docker-compose.admin-tools.yml")
+        ),
         "certificate_manager": MagicMock(),
         "get_db_connection_info_fn": MagicMock(return_value={"name": "db", "password": "dbpass"}),
         "has_certificate_fn": MagicMock(return_value=False),
@@ -1004,6 +1009,47 @@ def test_display_info_skips_the_admin_tools_probe_when_no_compose_file(tmp_path,
 
     info.admin_tools.docker_client.compose.get_all_services_status.assert_not_called()
     assert len(card_spy.made) == 1
+
+
+def test_display_info_has_no_overrides_section_when_none_exist(tmp_path, card_spy):
+    info = _displayable(tmp_path)
+    info.display_info()
+
+    (card,) = card_spy.made
+    assert "overrides" not in card.sections
+
+
+def test_display_info_reports_an_override_in_effect_without_its_own_contents(tmp_path, card_spy):
+    """An operator must see an override is active, and which services it touches, without fmx
+    printing its contents -- those are the operator's own and may hold anything, including a
+    secret meant to stay off this card."""
+    info = _displayable(tmp_path)
+    (tmp_path / "docker-compose.workers.override.yml").write_text(
+        "services:\n  transcoder-worker:\n    environment:\n      SECRET: do-not-print\n"
+    )
+
+    info.display_info()
+
+    (card,) = card_spy.made
+    assert "overrides" in card.sections
+    assert card.facts["override"] == "docker-compose.workers.override.yml  [fm.muted]transcoder-worker[/fm.muted]"
+    all_values = " ".join(value for _, _, value in card.rows)
+    assert "do-not-print" not in all_values
+
+
+def test_display_info_lists_every_compose_files_override_as_its_own_row(tmp_path, card_spy):
+    info = _displayable(tmp_path)
+    (tmp_path / "docker-compose.override.yml").write_text("services:\n  frappe: {}\n")
+    (tmp_path / "docker-compose.admin-tools.override.yml").write_text("services: {}\n")
+
+    info.display_info()
+
+    (card,) = card_spy.made
+    rows = card.labelled("override")
+    assert rows == [
+        "docker-compose.override.yml  [fm.muted]frappe[/fm.muted]",
+        "docker-compose.admin-tools.override.yml  [fm.muted]no services named[/fm.muted]",
+    ]
 
 
 def test_display_info_headline_active_flag_comes_from_is_running(tmp_path, card_spy):

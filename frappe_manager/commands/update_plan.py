@@ -135,12 +135,11 @@ class UpdatePlan:
     restart_web: bool = False
     restart_workers: bool = False
     kill_timeout: int = 0
-    # The four `fmx start` rewrite flags, moved here (Decided: `fmx start` only starts).
+    # The three `fmx start` rewrite flags, moved here (Decided: `fmx start` only starts).
+    # `fmx workers apply` is the fourth arm this family used to have (`--reconfigure-workers`);
+    # it regenerates and recreates the workers compose on its own now, outside this plan.
     reconfigure_supervisor: bool = False
     reconfigure_common_site_config: bool = False
-    reconfigure_workers: bool = False
-    workers_include_default_workers: bool = True
-    workers_include_custom_workers: bool = True
     sync_dev_packages: bool = False
     # The site this bench answers with when a bench command names none. Carried as the site NAME
     # rather than a bool so apply writes what planning decided, not what it re-derives.
@@ -185,13 +184,11 @@ class UpdatePlan:
     def touches_workers(self) -> bool:
         """Whether applying this plan interrupts RQ workers.
 
-        Three paths count. The runtime restart cycles them through supervisor, a restart-policy
-        change recreates the whole workers project, and `--reconfigure-workers` regenerates and
-        recreates the workers compose directly -- the most violent of the three, since a
-        recreated container never gets the SIGINT courtesy at all, and the one that used to kill
-        in-flight jobs with no warning whatsoever.
+        Two paths count. The runtime restart cycles them through supervisor, and a
+        restart-policy change recreates the whole workers project -- `fmx workers apply`'s own
+        regenerate-and-recreate is a separate command now and drains on its own path.
         """
-        return self.restart_workers or self.recreate_everything or self.reconfigure_workers
+        return self.restart_workers or self.recreate_everything
 
     @property
     def container_work(self) -> str | None:
@@ -209,8 +206,6 @@ class UpdatePlan:
             parts.append("restart the supervisor-managed processes")
         if self.reconfigure_common_site_config:
             parts.append("rewrite common_site_config.json and restart web")
-        if self.reconfigure_workers:
-            parts.append("regenerate and recreate the workers compose")
         if self.sync_dev_packages:
             parts.append("sync dev packages and restart web/workers")
         if self.restart_web:
@@ -401,9 +396,6 @@ def plan_update(
     abandon_queued: bool = False,
     reconfigure_supervisor: bool = False,
     reconfigure_common_site_config: bool = False,
-    reconfigure_workers: bool = False,
-    workers_include_default_workers: bool = True,
-    workers_include_custom_workers: bool = True,
     sync_dev_packages: bool = False,
     # Injected rather than called from here: planning must stay side-effect free and unit
     # testable, and counting a queue means execing a probe inside the bench container.
@@ -579,13 +571,6 @@ def plan_update(
         queue_depth=queue_depth,
     )
 
-    if not workers_include_default_workers and not workers_include_custom_workers:
-        raise typer.BadParameter(
-            "--no-include-default-workers with --no-include-custom-workers regenerates an EMPTY worker set, "
-            "which deletes docker-compose.workers.yml and leaves the bench with no workers at all: keep one "
-            "of the two."
-        )
-
     if reconfigure_supervisor:
         plan.reconfigure_supervisor = True
         plan.restart_web = True
@@ -596,12 +581,6 @@ def plan_update(
         plan.reconfigure_common_site_config = True
         plan.restart_web = True
         plan.changes.append("common_site_config.json  rewrite with fmx's defaults and restart web")
-
-    if reconfigure_workers:
-        plan.reconfigure_workers = True
-        plan.workers_include_default_workers = workers_include_default_workers
-        plan.workers_include_custom_workers = workers_include_custom_workers
-        plan.changes.append("workers  regenerate docker-compose.workers.yml and recreate the worker containers")
 
     if sync_dev_packages:
         plan.sync_dev_packages = True

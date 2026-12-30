@@ -103,7 +103,7 @@ _u_enqueue_sleep_job() {
         "import frappe; frappe.enqueue(\"frappe.utils.background_jobs.test_job\", s=$seconds, queue=\"default\", timeout=$((seconds + 30)))"
 }
 
-describe U1 "update --reconfigure-workers PICK-UP: a new custom queue and its process count land on the running bench"
+describe U1 "workers apply PICK-UP: a new custom queue and its process count land on the running bench"
 # supervisord reports a just-recreated program STARTING until its startsecs pass, so counting RUNNING
 # right after the recreate races it; poll until nothing is STARTING (bounded).
 _u1_settled_status() {
@@ -123,7 +123,7 @@ case_U1() {
     expect_file "$common_config"
 
     docker inspect "fm__${bench}__u1queue-worker" >/dev/null 2>&1 &&
-        fail "u1queue-worker container exists before --reconfigure-workers ever ran"
+        fail "u1queue-worker container exists before workers apply ever ran"
 
     COMMON_CONFIG_PATH="$common_config" python3 - <<'PYEOF'
 import json, os
@@ -135,8 +135,8 @@ with open(path, "w") as fh:
     json.dump(data, fh)
 PYEOF
 
-    fmx update "$bench" --reconfigure-workers --yes
-    expect_rc 0 "update --reconfigure-workers picks up a new custom queue"
+    fmx workers apply "$bench"
+    expect_rc 0 "workers apply picks up a new custom queue"
     expect_container_running "fm__${bench}__u1queue-worker"
     grep -q 'u1queue-worker' "$(_b_bench_root "$bench")/docker-compose.workers.yml" ||
         fail "docker-compose.workers.yml does not define u1queue-worker"
@@ -158,15 +158,15 @@ data["workers"]["u1queue"]["background_workers"] = 1
 with open(path, "w") as fh:
     json.dump(data, fh)
 PYEOF
-    fmx update "$bench" --reconfigure-workers --yes
-    expect_rc 0 "update --reconfigure-workers picks up a changed worker count"
+    fmx workers apply "$bench"
+    expect_rc 0 "workers apply picks up a changed worker count"
     _u1_settled_status "$bench"
     expect_rc 0 "supervisorctl status after the count change"
     running="$(grep -c 'RUNNING' <<<"$FM_OUT")"
     [[ "$running" -eq 1 ]] || fail "background_workers 3->1 did not shrink the live process count (still $running)"
 }
 
-describe U2 "update --reconfigure-workers --include-default-workers/--include-custom-workers actually adds and removes the containers they name"
+describe U2 "workers apply --include-default-workers/--include-custom-workers actually adds and removes the containers they name"
 case_U2() {
     local bench common_config
     snapshot_bench mount-prod || return
@@ -182,14 +182,14 @@ data["workers"] = {"u2queue": {"timeout": 60}}
 with open(path, "w") as fh:
     json.dump(data, fh)
 PYEOF
-    fmx update "$bench" --reconfigure-workers --yes
+    fmx workers apply "$bench"
     expect_rc 0 "seed a custom worker alongside the defaults"
     expect_container_running "fm__${bench}__short-worker"
     expect_container_running "fm__${bench}__long-worker"
     expect_container_running "fm__${bench}__u2queue-worker"
 
-    fmx update "$bench" --reconfigure-workers --no-include-default-workers --yes
-    expect_rc 0 "update --no-include-default-workers drops the default workers"
+    fmx workers apply "$bench" --no-include-default-workers
+    expect_rc 0 "workers apply --no-include-default-workers drops the default workers"
     docker inspect "fm__${bench}__short-worker" >/dev/null 2>&1 &&
         fail "short-worker container still exists after --no-include-default-workers"
     docker inspect "fm__${bench}__long-worker" >/dev/null 2>&1 &&
@@ -198,13 +198,13 @@ PYEOF
     grep -q 'short-worker' "$(_b_bench_root "$bench")/docker-compose.workers.yml" &&
         fail "docker-compose.workers.yml still defines short-worker after --no-include-default-workers"
 
-    fmx update "$bench" --reconfigure-workers --yes
-    expect_rc 0 "a plain --reconfigure-workers brings the defaults back"
+    fmx workers apply "$bench"
+    expect_rc 0 "a plain workers apply brings the defaults back"
     expect_container_running "fm__${bench}__short-worker"
     expect_container_running "fm__${bench}__long-worker"
 
-    fmx update "$bench" --reconfigure-workers --no-include-custom-workers --yes
-    expect_rc 0 "update --no-include-custom-workers drops the custom queue"
+    fmx workers apply "$bench" --no-include-custom-workers
+    expect_rc 0 "workers apply --no-include-custom-workers drops the custom queue"
     docker inspect "fm__${bench}__u2queue-worker" >/dev/null 2>&1 &&
         fail "u2queue-worker container still exists after --no-include-custom-workers"
     expect_container_running "fm__${bench}__short-worker"
@@ -519,7 +519,7 @@ case_U8() {
     expect_http_until "${bench}.localhost" 200
 }
 
-describe U9 "update --reconfigure-workers's drain gate: a live job survives the default drain untouched and nothing new is created; --no-drain proceeds"
+describe U9 "workers apply's drain gate: a live job survives the default drain untouched and nothing new is created; --no-drain proceeds"
 case_U9() {
     local bench cfg common_config baseline_failed
     snapshot_bench mount-prod || return
@@ -542,7 +542,7 @@ PYEOF
     _u_enqueue_sleep_job "$bench" 30
     _u_wait_job_started "$bench" || { fail "the 30s job never showed as in-flight on redis-queue"; return; }
 
-    fmx update "$bench" --reconfigure-workers --yes
+    fmx workers apply "$bench"
     local failed_after_drain
     failed_after_drain="$(_u_failed_depth "$bench")"
     [[ "${failed_after_drain:-0}" -eq "${baseline_failed:-0}" ]] ||
@@ -551,7 +551,7 @@ PYEOF
         fail "u9queue-worker was created even though the drain gate should have held"
     expect_http_until "${bench}.localhost" 200
 
-    fmx update "$bench" --reconfigure-workers --no-drain --yes
+    fmx workers apply "$bench" --no-drain
     expect_container_running "fm__${bench}__u9queue-worker"
 }
 

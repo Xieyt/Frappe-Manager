@@ -446,8 +446,6 @@
 "--encryption-key" = { class = "unit", test = "tests/unit/commands/test_db_file_restore.py" }
 "--environment" = { class = "both", test = "tests/unit/commands/test_update_and_deploy_contract.py", case = "scripts/e2e/matrix/cases/e_deploy.sh:F1, scripts/e2e/matrix/cases/u_update_restart.sh:U5" }
 "--fields" = { class = "unit", owner = "missing" }
-"--include-custom-workers" = { class = "both", test = "tests/unit/commands/test_update_reconfigure_flags.py", case = "scripts/e2e/matrix/cases/u_update_restart.sh:U2" }
-"--include-default-workers" = { class = "both", test = "tests/unit/commands/test_update_reconfigure_flags.py", case = "scripts/e2e/matrix/cases/u_update_restart.sh:U2" }
 "--json" = { class = "unit", test = "tests/unit/commands/test_update_and_deploy_contract.py" }
 "--no-redis" = { class = "both", test = "tests/unit/commands/test_update_and_deploy_contract.py", case = "scripts/e2e/matrix/cases/e_deploy.sh:F3" }
 "--no-redis-cache" = { class = "e2e", case = "scripts/e2e/matrix/cases/e_deploy.sh:F3" }
@@ -456,7 +454,6 @@
 "--python" = { class = "both", test = "tests/unit/commands/test_update_and_deploy_contract.py", case = "scripts/e2e/matrix/cases/e_deploy.sh:F2" }
 "--reconfigure-common-site-config" = { class = "both", test = "tests/unit/commands/test_update_reconfigure_flags.py", case = "scripts/e2e/matrix/cases/u_update_restart.sh:U4" }
 "--reconfigure-supervisor" = { class = "both", test = "tests/unit/commands/test_update_reconfigure_flags.py", case = "scripts/e2e/matrix/cases/u_update_restart.sh:U3" }
-"--reconfigure-workers" = { class = "both", test = "tests/unit/commands/test_update_reconfigure_flags.py", case = "scripts/e2e/matrix/cases/u_update_restart.sh:U1, scripts/e2e/matrix/cases/u_update_restart.sh:U2, scripts/e2e/matrix/cases/u_update_restart.sh:U9" }
 "--recreate-python-env" = { class = "both", test = "tests/unit/commands/test_update_and_deploy_contract.py", case = "scripts/e2e/matrix/cases/e_deploy.sh:F2" }
 "--redis-cache" = { class = "unit", test = "tests/unit/commands/test_update_and_deploy_contract.py" }
 "--redis-queue" = { class = "unit", test = "tests/unit/commands/test_update_and_deploy_contract.py" }
@@ -464,4 +461,38 @@
 "--skip-version-check" = { class = "unit", test = "tests/unit/commands/test_update_and_deploy_contract.py" }
 "--sync-dev-packages" = { class = "both", test = "tests/unit/commands/test_update_reconfigure_flags.py", case = "scripts/e2e/matrix/cases/u_update_restart.sh:U5, scripts/e2e/matrix/cases/c_lifecycle.sh:D7" }
 "--upload-limit" = { class = "both", test = "tests/unit/commands/test_create_dry_run.py", case = "scripts/e2e/matrix/cases/e_deploy.sh:F1" }
-"--yes" = { class = "e2e", case = "scripts/e2e/matrix/cases/u_update_restart.sh:U1" }
+"--yes" = { class = "e2e", case = "scripts/e2e/matrix/cases/c_lifecycle.sh:D6" }
+
+["workers add"]
+"--drain" = { class = "unit", test = "tests/unit/commands/test_workers_contract.py" }
+"--count" = { class = "unit", test = "tests/unit/commands/test_workers_contract.py" }
+"--dry-run" = { class = "unit", test = "tests/unit/commands/test_workers_contract.py" }
+"--fields" = { class = "unit", owner = "missing" }
+"--json" = { class = "unit", owner = "missing" }
+"--timeout" = { class = "unit", test = "tests/unit/commands/test_workers_contract.py" }
+
+["workers apply"]
+"--drain" = { class = "both", test = "tests/unit/commands/test_workers_contract.py", case = "scripts/e2e/matrix/cases/u_update_restart.sh:U9" }
+"--dry-run" = { class = "unit", test = "tests/unit/commands/test_workers_contract.py" }
+"--fields" = { class = "unit", owner = "missing" }
+"--include-custom-workers" = { class = "unit", owner = "missing" }
+"--include-default-workers" = { class = "unit", owner = "missing" }
+"--json" = { class = "unit", owner = "missing" }
+
+["workers list"]
+"--fields" = { class = "unit", owner = "missing" }
+"--json" = { class = "unit", owner = "missing" }
+
+["workers remove"]
+"--drain" = { class = "unit", test = "tests/unit/commands/test_workers_contract.py" }
+"--dry-run" = { class = "unit", test = "tests/unit/commands/test_workers_contract.py" }
+"--fields" = { class = "unit", owner = "missing" }
+"--json" = { class = "unit", owner = "missing" }
+
+["workers update"]
+"--drain" = { class = "unit", test = "tests/unit/commands/test_workers_contract.py" }
+"--count" = { class = "unit", test = "tests/unit/commands/test_workers_contract.py" }
+"--dry-run" = { class = "unit", owner = "missing" }
+"--fields" = { class = "unit", owner = "missing" }
+"--json" = { class = "unit", owner = "missing" }
+"--timeout" = { class = "unit", owner = "missing" }

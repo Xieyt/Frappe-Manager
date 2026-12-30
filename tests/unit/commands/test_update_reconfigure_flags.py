@@ -1,16 +1,16 @@
-"""The four `fmx start` rewrite/recreate flags, moved to `fmx update`: each plans, confirms,
+"""The three `fmx start` rewrite/recreate flags still on `fmx update`: each plans, confirms,
 drains and supports `--dry-run`, unlike the old `start` arms that touched the bench on the spot.
+`--reconfigure-workers` and its two scope flags moved to `fmx workers apply`
+(tests/unit/commands/test_workers_contract.py), which drains and recreates on its own path.
 """
 
 import json
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
-import typer
 from typer.testing import CliRunner
 
-from frappe_manager.commands.update import update
 from frappe_manager.site_manager.bench_config import FMBenchEnvType
 from frappe_manager.site_manager.exceptions import BenchOperationException
 from frappe_manager.site_manager.modules.bench_supervisor import BenchSupervisor
@@ -26,36 +26,6 @@ def _seed_common_site_config(w: UpdateWorld, **extra) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"db_host": "mariadb", **extra}))
     return path
-
-
-class TestWorkerScopeGuard:
-    """The CLI-layer guard needs a real click `Context` (it reads parameter sources), so it is
-    exercised through a real `Typer` app rather than `UpdateWorld`'s mocked one."""
-
-    @pytest.fixture
-    def cli(self, tmp_path):
-        app = typer.Typer()
-
-        @app.callback()
-        def _root(ctx: typer.Context):
-            ctx.obj = {"services": None, "site": None}
-
-        app.command("update")(update)
-        benches = tmp_path / "sites"
-        (benches / "x.localhost").mkdir(parents=True)
-        with patch("frappe_manager.utils.callbacks.CLI_BENCHES_DIRECTORY", benches):
-            yield app
-
-    def test_worker_scope_flag_without_reconfigure_workers_is_refused(self, cli):
-        result = runner.invoke(cli, ["update", "x.localhost", "--no-include-custom-workers"])
-
-        assert result.exit_code == 2
-        assert "--reconfigure-workers" in result.output
-
-    def test_the_same_flag_passes_once_reconfigure_workers_is_named(self, cli):
-        result = runner.invoke(cli, ["update", "x.localhost", "--no-include-custom-workers", "--reconfigure-workers"])
-
-        assert "only apply with --reconfigure-workers" not in result.output
 
 
 class TestReconfigureSupervisor:
@@ -125,26 +95,6 @@ class TestReconfigureCommonSiteConfig:
         world.run(reconfigure_common_site_config=True, dry_run=True)
 
         assert path.read_text() == before
-
-
-class TestReconfigureWorkers:
-    def test_regenerates_and_recreates_after_a_drain(self, world):  # noqa: F811
-        world.run(reconfigure_workers=True)
-
-        world.orchestrator.drain_workers.assert_called_once_with()
-        world.bench.sync_workers_compose.assert_called_once_with(
-            force_recreate=True, include_default_workers=True, include_custom_workers=True
-        )
-        # Its own recreate already bounces the workers; the generic restart pass must not run a
-        # second, redundant cycle on top of it.
-        world.bench.restart_workers_containers_services.assert_not_called()
-
-    def test_worker_scope_flags_are_forwarded(self, world):  # noqa: F811
-        world.run(reconfigure_workers=True, include_default_workers=False)
-
-        world.bench.sync_workers_compose.assert_called_once_with(
-            force_recreate=True, include_default_workers=False, include_custom_workers=True
-        )
 
 
 class TestSyncDevPackages:

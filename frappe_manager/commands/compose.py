@@ -1,4 +1,5 @@
 import sys
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -12,6 +13,19 @@ from frappe_manager.utils.callbacks import sitename_callback, sites_autocompleti
 # docker merges later -f files over earlier ones, so the base must come first and the user's
 # .override.yml last, matching DockerComposeWrapper.
 _COMPOSE_ORDER = {"docker-compose.yml": 0, "docker-compose.workers.yml": 1, "docker-compose.admin-tools.yml": 2}
+
+
+def _compose_sort_key(path: Path) -> tuple[float, str]:
+    """An override sorts immediately after the base it overrides, not after the next base in
+    `_COMPOSE_ORDER` -- a half-step between the two bases keeps that true for any file matching
+    `<known base>.override.yml`, not just the hardcoded `docker-compose.override.yml`."""
+    name = path.name
+    if name in _COMPOSE_ORDER:
+        return (_COMPOSE_ORDER[name], name)
+    base_name = name.replace(".override.yml", ".yml")
+    if base_name in _COMPOSE_ORDER:
+        return (_COMPOSE_ORDER[base_name] + 0.5, name)
+    return (len(_COMPOSE_ORDER) + 1, name)
 
 
 def _bench_omitted_by_double_dash() -> bool:
@@ -112,10 +126,7 @@ def compose(
 
     # Docker merges later -f files over earlier ones; naive glob-sort would put docker-compose.yml
     # LAST, inverting DockerComposeWrapper's "override wins" contract. Base first, extras next, override last.
-    compose_files = sorted(
-        bench_path.glob("docker-compose*.yml"),
-        key=lambda p: (4 if p.name == "docker-compose.override.yml" else _COMPOSE_ORDER.get(p.name, 3), p.name),
-    )
+    compose_files = sorted(bench_path.glob("docker-compose*.yml"), key=_compose_sort_key)
 
     if not compose_files:
         output.display_error(
